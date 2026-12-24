@@ -1,0 +1,2607 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#172333">
+<title>SKINMIX | Cosmetic Ingredient Analysis</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --navy:#172333;
+  --navy2:#24364c;
+  --blue:#3979b9;
+  --blue-light:#eaf2fa;
+  --bg:#f3f5f8;
+  --white:#fff;
+  --text:#263342;
+  --muted:#7b8795;
+  --line:#e4e8ed;
+  --green:#25815c;
+  --green-bg:#eaf5ef;
+  --yellow:#a87419;
+  --yellow-bg:#fff5df;
+  --red:#bd4d4d;
+  --red-bg:#fceeee;
+  --shadow:0 4px 18px rgba(24,40,60,.045);
+}
+
+* { box-sizing:border-box; }
+
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Noto Sans KR',sans-serif;
+  font-size:14px;
+}
+
+button,input,textarea,select {
+  font:inherit;
+}
+
+button { cursor:pointer; }
+
+.app {
+  min-height:100vh;
+  max-width:1500px;
+  margin:auto;
+  display:flex;
+}
+
+.sidebar {
+  width:245px;
+  background:var(--navy);
+  color:white;
+  padding:30px 18px;
+  flex-shrink:0;
+  display:flex;
+  flex-direction:column;
+}
+
+.logo {
+  font-size:25px;
+  font-weight:800;
+  letter-spacing:2px;
+  padding:0 12px;
+}
+
+.logo-sub {
+  font-size:10px;
+  color:#9aabbd;
+  letter-spacing:1.5px;
+  margin:5px 12px 40px;
+}
+
+.nav-title {
+  font-size:10px;
+  color:#8393a6;
+  letter-spacing:1px;
+  padding:0 12px;
+  margin-bottom:12px;
+}
+
+.nav-btn {
+  width:100%;
+  background:transparent;
+  border:0;
+  color:#c4ced9;
+  text-align:left;
+  padding:13px 14px;
+  border-radius:7px;
+  margin-bottom:5px;
+  font-size:13px;
+  transition:.2s;
+}
+
+.nav-btn:hover,.nav-btn.active {
+  background:#30445c;
+  color:white;
+}
+
+.nav-btn span {
+  display:inline-block;
+  width:27px;
+  font-size:16px;
+}
+
+.sidebar-bottom {
+  margin-top:auto;
+  padding:18px 12px 0;
+  border-top:1px solid #354456;
+  color:#a7b4c3;
+  font-size:11px;
+  line-height:1.8;
+}
+
+.main {
+  flex:1;
+  min-width:0;
+  padding:34px 42px 65px;
+}
+
+.topbar {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:32px;
+}
+
+.page-label {
+  color:var(--muted);
+  font-size:11px;
+  letter-spacing:1.2px;
+  font-weight:700;
+}
+
+.top-title {
+  font-size:23px;
+  font-weight:800;
+  margin-top:5px;
+}
+
+.status {
+  background:#e8f4ee;
+  color:var(--green);
+  padding:7px 12px;
+  border-radius:5px;
+  font-size:11px;
+  font-weight:700;
+}
+
+.view { display:none; }
+.view.active { display:block; }
+
+.section-heading {
+  font-size:18px;
+  font-weight:800;
+  margin:0 0 6px;
+}
+
+.section-desc {
+  color:var(--muted);
+  font-size:12px;
+  margin-bottom:23px;
+  line-height:1.7;
+}
+
+.grid {
+  display:grid;
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  gap:16px;
+}
+
+.col-3 { grid-column:span 3; }
+.col-4 { grid-column:span 4; }
+.col-5 { grid-column:span 5; }
+.col-6 { grid-column:span 6; }
+.col-7 { grid-column:span 7; }
+.col-8 { grid-column:span 8; }
+.col-12 { grid-column:span 12; }
+
+.card {
+  background:var(--white);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:22px;
+  box-shadow:var(--shadow);
+  min-width:0;
+}
+
+.stat-label {
+  color:var(--muted);
+  font-size:12px;
+  font-weight:600;
+}
+
+.stat-value {
+  font-size:29px;
+  font-weight:800;
+  margin-top:12px;
+}
+
+.stat-sub {
+  color:var(--muted);
+  font-size:11px;
+  margin-top:5px;
+}
+
+.card-heading {
+  font-size:14px;
+  font-weight:800;
+  margin-bottom:17px;
+}
+
+.btn {
+  border:0;
+  border-radius:6px;
+  padding:11px 16px;
+  font-weight:700;
+  font-size:12px;
+  transition:.2s;
+}
+
+.btn-primary {
+  background:var(--navy);
+  color:white;
+}
+
+.btn-primary:hover { background:#304b69; }
+
+.btn-blue {
+  background:var(--blue);
+  color:white;
+}
+
+.btn-outline {
+  background:white;
+  border:1px solid var(--line);
+  color:var(--text);
+}
+
+.btn-danger {
+  background:var(--red-bg);
+  color:var(--red);
+}
+
+.btn-small {
+  padding:7px 10px;
+  font-size:11px;
+}
+
+.input-group {
+  margin-bottom:17px;
+}
+
+.input-group label {
+  display:block;
+  font-size:12px;
+  font-weight:700;
+  margin-bottom:8px;
+}
+
+.input-group input,
+.input-group textarea,
+.input-group select {
+  width:100%;
+  border:1px solid #dce2e9;
+  border-radius:6px;
+  padding:12px;
+  background:#fff;
+  outline:none;
+  color:var(--text);
+  font-size:13px;
+}
+
+.input-group textarea {
+  min-height:130px;
+  resize:vertical;
+  line-height:1.7;
+}
+
+.input-group input:focus,
+.input-group textarea:focus,
+.input-group select:focus {
+  border-color:var(--blue);
+  box-shadow:0 0 0 3px rgba(57,121,185,.08);
+}
+
+.help {
+  font-size:11px;
+  color:var(--muted);
+  margin-top:7px;
+  line-height:1.6;
+}
+
+.form-grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:0 15px;
+}
+
+.product-list {
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+
+.product-item {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:15px;
+  border:1px solid var(--line);
+  border-radius:7px;
+}
+
+.product-info { min-width:0; }
+
+.product-name {
+  font-size:13px;
+  font-weight:800;
+}
+
+.product-meta {
+  color:var(--muted);
+  font-size:11px;
+  margin-top:5px;
+}
+
+.tag {
+  display:inline-block;
+  border-radius:4px;
+  padding:4px 7px;
+  font-size:10px;
+  font-weight:700;
+  background:var(--blue-light);
+  color:var(--blue);
+}
+
+.tag-green {
+  background:var(--green-bg);
+  color:var(--green);
+}
+
+.tag-yellow {
+  background:var(--yellow-bg);
+  color:var(--yellow);
+}
+
+.tag-red {
+  background:var(--red-bg);
+  color:var(--red);
+}
+
+.empty {
+  padding:35px 15px;
+  text-align:center;
+  color:var(--muted);
+  line-height:1.8;
+  border:1px dashed #dce2e9;
+  border-radius:8px;
+  font-size:12px;
+}
+
+.table-wrap { overflow-x:auto; }
+
+table {
+  border-collapse:collapse;
+  width:100%;
+  font-size:12px;
+}
+
+th {
+  background:#f7f8fa;
+  color:#687585;
+  text-align:left;
+  padding:12px;
+  font-weight:700;
+  white-space:nowrap;
+}
+
+td {
+  padding:13px 12px;
+  border-bottom:1px solid var(--line);
+  line-height:1.6;
+}
+
+.notice {
+  border-left:3px solid var(--blue);
+  background:#f3f7fb;
+  padding:13px 15px;
+  font-size:11px;
+  line-height:1.8;
+  color:#52677c;
+  margin-top:15px;
+}
+
+.notice.warning {
+  border-color:#d39a35;
+  background:#fff9ed;
+  color:#80612d;
+}
+
+.notice.danger {
+  border-color:var(--red);
+  background:var(--red-bg);
+  color:#924343;
+}
+
+.analysis-result {
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:17px;
+  margin-bottom:12px;
+}
+
+.analysis-title {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:10px;
+  font-weight:800;
+  font-size:13px;
+}
+
+.analysis-body {
+  font-size:12px;
+  line-height:1.8;
+  color:#596575;
+}
+
+.analysis-result ul {
+  padding-left:18px;
+  margin:8px 0;
+}
+
+.analysis-result li { margin-bottom:5px; }
+
+.progress {
+  height:6px;
+  border-radius:10px;
+  background:#e9edf1;
+  overflow:hidden;
+  margin-top:12px;
+}
+
+.progress > div {
+  height:100%;
+  background:var(--blue);
+  width:0;
+}
+
+.mini-label {
+  color:var(--muted);
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.6px;
+}
+
+.product-checkbox {
+  width:17px;
+  height:17px;
+  accent-color:var(--blue);
+}
+
+.toolbar {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-bottom:15px;
+}
+
+.footer {
+  margin-top:35px;
+  text-align:center;
+  color:#9aa4b0;
+  font-size:10px;
+}
+
+.mobile-header { display:none; }
+
+@media(max-width:900px) {
+  .sidebar { width:205px; }
+  .main { padding:28px 24px; }
+  .col-3 { grid-column:span 6; }
+}
+
+@media(max-width:650px) {
+  .app { display:block; padding-bottom:70px; }
+
+  .sidebar { display:none; }
+
+  .mobile-header {
+    display:flex;
+    background:var(--navy);
+    color:white;
+    padding:17px 20px;
+    align-items:center;
+    justify-content:space-between;
+  }
+
+  .mobile-header .logo { padding:0; font-size:21px; }
+  .mobile-header .logo-sub { display:none; }
+
+  .main { padding:22px 15px 30px; }
+
+  .topbar { margin-bottom:24px; }
+
+  .top-title { font-size:20px; }
+
+  .grid { gap:10px; }
+
+  .col-3 { grid-column:span 6; }
+  .col-4,.col-5,.col-6,.col-7,.col-8 {
+    grid-column:span 12;
+  }
+
+  .card { padding:17px; }
+
+  .stat-value { font-size:24px; }
+
+  .form-grid { grid-template-columns:1fr; }
+
+  .mobile-nav {
+    position:fixed;
+    z-index:20;
+    bottom:0;
+    left:0;
+    right:0;
+    background:white;
+    border-top:1px solid var(--line);
+    display:flex;
+    justify-content:space-around;
+    padding:9px 3px calc(9px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-nav button {
+    border:0;
+    background:none;
+    color:#7b8795;
+    font-size:10px;
+    padding:5px 2px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:4px;
+  }
+
+  .mobile-nav button.active { color:var(--blue); font-weight:800; }
+
+  .mobile-nav .nav-icon { font-size:18px; }
+
+  .topbar .status { font-size:9px; }
+
+  .product-item { align-items:flex-start; }
+
+  .toolbar .btn { flex:1; }
+
+  .analysis-title { align-items:flex-start; }
+}
+
+
+/* INGREDIENT INPUT PREVIEW */
+
+.ingredient-preview {
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:14px;
+  background:#fafbfd;
+  margin-top:12px;
+}
+
+.ingredient-preview-header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  margin-bottom:12px;
+  flex-wrap:wrap;
+}
+
+.ingredient-count {
+  font-size:11px;
+  color:var(--muted);
+}
+
+.ingredient-chips {
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+}
+
+.ingredient-chip {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  border-radius:5px;
+  padding:7px 9px;
+  font-size:11px;
+  font-weight:600;
+  background:var(--blue-light);
+  color:var(--blue);
+  border:1px solid #d9e7f5;
+}
+
+.ingredient-chip.unknown {
+  background:var(--yellow-bg);
+  color:var(--yellow);
+  border-color:#f0dfb8;
+}
+
+.ingredient-chip button {
+  border:0;
+  background:transparent;
+  color:inherit;
+  font-size:15px;
+  line-height:1;
+  padding:0;
+}
+
+.ingredient-actions {
+  display:flex;
+  gap:7px;
+  flex-wrap:wrap;
+  margin-top:12px;
+}
+
+.ingredient-add-row {
+  display:flex;
+  gap:7px;
+  margin-top:12px;
+}
+
+.ingredient-add-row input {
+  flex:1;
+  min-width:0;
+}
+
+.ingredient-summary {
+  display:flex;
+  gap:7px;
+  flex-wrap:wrap;
+  margin-top:12px;
+}
+
+.ingredient-summary span {
+  font-size:10px;
+  padding:5px 8px;
+  border-radius:4px;
+  background:white;
+  border:1px solid var(--line);
+}
+
+@media(max-width:650px) {
+  .ingredient-preview {
+    padding:12px;
+  }
+
+  .ingredient-chip {
+    padding:8px 9px;
+  }
+
+  .ingredient-add-row .btn {
+    padding:10px;
+  }
+}
+
+
+</style>
+</head>
+
+<body>
+
+<div class="mobile-header">
+  <div class="logo">SKINMIX</div>
+  <div style="font-size:10px;color:#aab9c9;">INGREDIENT ANALYSIS</div>
+</div>
+
+<div class="app">
+
+<aside class="sidebar">
+  <div class="logo">SKINMIX</div>
+  <div class="logo-sub">COSMETIC INGREDIENT ANALYSIS</div>
+
+  <div class="nav-title">WORKSPACE</div>
+
+  <button class="nav-btn active" data-view="dashboard">
+    <span>▦</span> 대시보드
+  </button>
+
+  <button class="nav-btn" data-view="products">
+    <span>▤</span> 내 화장품
+  </button>
+
+  <button class="nav-btn" data-view="analysis">
+    <span>⌕</span> 성분 궁합 분석
+  </button>
+
+  <button class="nav-btn" data-view="routine">
+    <span>☷</span> 사용 루틴
+  </button>
+
+  <button class="nav-btn" data-view="database">
+    <span>▥</span> 성분 데이터
+  </button>
+
+  <div class="sidebar-bottom">
+    SKINMIX VERSION 1.0<br>
+    LOCAL DATA STORAGE<br>
+    Analysis Engine: Initial Rules
+  </div>
+</aside>
+
+<main class="main">
+
+<div class="topbar">
+  <div>
+    <div class="page-label">COSMETIC INGREDIENT INTELLIGENCE</div>
+    <div class="top-title" id="pageTitle">대시보드</div>
+  </div>
+  <div class="status">● LOCAL STORAGE</div>
+</div>
+
+
+<!-- DASHBOARD -->
+
+<section class="view active" id="dashboard">
+
+  <h2 class="section-heading">분석 현황</h2>
+  <p class="section-desc">
+    등록된 화장품과 성분 정보를 확인하고 조합을 분석합니다.
+  </p>
+
+  <div class="grid">
+
+    <div class="card col-3">
+      <div class="stat-label">등록된 화장품</div>
+      <div class="stat-value" id="statProducts">0</div>
+      <div class="stat-sub">MY PRODUCTS</div>
+    </div>
+
+    <div class="card col-3">
+      <div class="stat-label">확인된 성분 종류</div>
+      <div class="stat-value" id="statIngredients">0</div>
+      <div class="stat-sub">UNIQUE INGREDIENTS</div>
+    </div>
+
+    <div class="card col-3">
+      <div class="stat-label">분석 가능한 제품 쌍</div>
+      <div class="stat-value" id="statPairs">0</div>
+      <div class="stat-sub">PRODUCT PAIRS</div>
+    </div>
+
+    <div class="card col-3">
+      <div class="stat-label">데이터 상태</div>
+      <div class="stat-value" style="font-size:19px;">초기 단계</div>
+      <div class="stat-sub">RULE DATABASE</div>
+    </div>
+
+    <div class="card col-8">
+      <div class="card-heading">최근 등록 화장품</div>
+      <div id="recentProducts" class="product-list">
+        <div class="empty">아직 등록된 화장품이 없습니다.</div>
+      </div>
+      <div style="margin-top:15px;">
+        <button class="btn btn-primary" onclick="showView('products')">
+          화장품 등록하기 +
+        </button>
+      </div>
+    </div>
+
+    <div class="card col-4">
+      <div class="card-heading">시스템 안내</div>
+
+      <div style="font-size:12px;line-height:2;color:#657284;">
+        <p>01. 제품 전성분을 입력합니다.</p>
+        <p>02. 성분명을 표준화합니다.</p>
+        <p>03. 제품 간 성분을 비교합니다.</p>
+        <p>04. 알려진 상호작용을 검사합니다.</p>
+        <p>05. 근거 수준에 따라 결과를 표시합니다.</p>
+      </div>
+
+      <div class="notice">
+        확인되지 않은 성분 조합은 안전하다고 판정하지 않습니다.
+      </div>
+    </div>
+
+    <div class="card col-12">
+      <div class="card-heading">데이터 관리</div>
+      <p class="section-desc">
+        현재 등록 데이터는 사용 중인 브라우저에 저장됩니다.
+      </p>
+      <div class="toolbar">
+        <button class="btn btn-outline" onclick="exportData()">
+          데이터 백업 다운로드
+        </button>
+        <button class="btn btn-outline" onclick="document.getElementById('importFile').click()">
+          백업 파일 복원
+        </button>
+        <input id="importFile" type="file" accept=".json,application/json" hidden onchange="importData(event)">
+      </div>
+    </div>
+
+  </div>
+</section>
+
+
+<!-- PRODUCTS -->
+
+<section class="view" id="products">
+
+  <h2 class="section-heading">화장품 관리</h2>
+  <p class="section-desc">
+    실제 제품의 전성분표를 기준으로 입력하세요.
+    성분이 정확하게 등록될수록 분석 결과의 신뢰도가 높아집니다.
+  </p>
+
+  <div class="grid">
+
+    <div class="card col-5">
+      <div class="card-heading" id="formTitle">화장품 등록</div>
+
+      <form id="productForm">
+
+        <input type="hidden" id="editId">
+
+        <div class="input-group">
+          <label>제품명 *</label>
+          <input id="productName" required placeholder="예: 수분 진정 세럼">
+        </div>
+
+        <div class="form-grid">
+          <div class="input-group">
+            <label>브랜드</label>
+            <input id="brand" placeholder="브랜드명">
+          </div>
+
+          <div class="input-group">
+            <label>제품 종류</label>
+            <select id="category">
+              <option value="토너">토너</option>
+              <option value="에센스">에센스</option>
+              <option value="세럼">세럼</option>
+              <option value="앰플">앰플</option>
+              <option value="로션">로션</option>
+              <option value="크림">크림</option>
+              <option value="오일">오일</option>
+              <option value="선크림">선크림</option>
+              <option value="클렌저">클렌저</option>
+              <option value="각질제거제">각질제거제</option>
+              <option value="마스크">마스크</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label>전성분 *</label>
+          <textarea id="ingredients" required
+          placeholder="Water, Glycerin, Niacinamide, Butylene Glycol, ..."></textarea>
+          <div class="help">
+            쉼표 또는 줄바꿈으로 구분해서 입력하세요.
+            제품 포장의 INCI 표기를 그대로 붙여넣는 것을 권장합니다.
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="input-group">
+            <label>제품 pH (선택)</label>
+            <input id="ph" type="number" min="0" max="14" step="0.1" placeholder="미확인">
+          </div>
+
+          <div class="input-group">
+            <label>주요 유효성분 농도 (선택)</label>
+            <input id="concentration" placeholder="예: 0.3%">
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label>제품 정보 출처</label>
+          <select id="source">
+            <option value="제조사 공식 자료">제조사 공식 자료</option>
+            <option value="제품 포장 전성분표">제품 포장 전성분표</option>
+            <option value="판매 페이지">판매 페이지</option>
+            <option value="사용자 직접 입력">사용자 직접 입력</option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <label>메모</label>
+          <input id="memo" placeholder="사용 시 주의사항 또는 개인 메모">
+        </div>
+
+        <button class="btn btn-primary" type="submit" style="width:100%;">
+          저장하기
+        </button>
+
+        <button class="btn btn-outline" type="button" id="cancelEdit"
+        style="width:100%;margin-top:8px;display:none;">
+          수정 취소
+        </button>
+
+      </form>
+    </div>
+
+    <div class="card col-7">
+      <div class="toolbar">
+        <div class="card-heading" style="margin:0;">등록된 제품 목록</div>
+        <span class="tag" id="productCount">0 PRODUCTS</span>
+      </div>
+
+      <div id="productList" class="product-list">
+        <div class="empty">등록된 제품이 없습니다.</div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+
+<!-- ANALYSIS -->
+
+<section class="view" id="analysis">
+
+  <h2 class="section-heading">성분 궁합 분석</h2>
+  <p class="section-desc">
+    분석할 화장품을 선택하세요. 선택한 제품들의 전성분을 비교합니다.
+  </p>
+
+  <div class="card">
+    <div class="toolbar">
+      <div class="card-heading" style="margin:0;">분석 대상 제품 선택</div>
+      <button class="btn btn-outline btn-small" onclick="selectAllProducts()">
+        전체 선택
+      </button>
+    </div>
+
+    <div id="analysisProductSelection" class="product-list">
+      <div class="empty">먼저 화장품을 등록하세요.</div>
+    </div>
+
+    <div style="margin-top:18px;">
+      <button class="btn btn-primary" onclick="runAnalysis()">
+        성분 분석 실행
+      </button>
+    </div>
+  </div>
+
+  <div id="analysisOutput" style="margin-top:20px;">
+    <div class="empty">
+      제품을 선택한 뒤 분석을 실행하면 결과가 표시됩니다.
+    </div>
+  </div>
+
+</section>
+
+
+<!-- ROUTINE -->
+
+<section class="view" id="routine">
+
+  <h2 class="section-heading">사용 루틴</h2>
+  <p class="section-desc">
+    등록된 화장품을 아침과 저녁 사용 계획에 배치합니다.
+    아래 순서는 일반적인 제형 및 제품 유형에 따른 초안입니다.
+  </p>
+
+  <div class="grid">
+
+    <div class="card col-6">
+      <div class="card-heading">☀ 아침 루틴</div>
+      <div id="morningRoutine" class="product-list"></div>
+    </div>
+
+    <div class="card col-6">
+      <div class="card-heading">☾ 저녁 루틴</div>
+      <div id="nightRoutine" class="product-list"></div>
+    </div>
+
+    <div class="card col-12">
+      <div class="card-heading">루틴 제품 설정</div>
+
+      <div class="help" style="margin-bottom:15px;">
+        제품별 사용 여부를 선택하고 저장하세요.
+        사용 빈도와 제품별 제조사 지침은 별도로 확인해야 합니다.
+      </div>
+
+      <div id="routineSettings"></div>
+
+      <button class="btn btn-primary" style="margin-top:17px;"
+      onclick="saveRoutine()">
+        루틴 저장
+      </button>
+    </div>
+
+  </div>
+</section>
+
+
+<!-- INGREDIENT DATABASE -->
+
+<section class="view" id="database">
+
+  <h2 class="section-heading">성분 데이터베이스</h2>
+  <p class="section-desc">
+    현재 내장된 표준 성분 사전입니다.
+    등록된 제품에서 식별된 성분과 초기 상호작용 규칙을 관리합니다.
+  </p>
+
+  <div class="card">
+    <div class="toolbar">
+      <div class="card-heading" style="margin:0;">표준 성분 목록</div>
+      <input id="ingredientSearch" placeholder="성분명 검색"
+      style="max-width:220px;padding:10px;border:1px solid var(--line);border-radius:5px;">
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>표준 성분명</th>
+            <th>INCI</th>
+            <th>기능</th>
+            <th>식별 상태</th>
+          </tr>
+        </thead>
+        <tbody id="ingredientTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px;">
+    <div class="card-heading">상호작용 규칙 관리 현황</div>
+    <div id="ruleSummary"></div>
+    <div class="notice warning">
+      초기 내장 규칙은 제한된 예시입니다. 전체 화장품 성분의 안전성 데이터베이스가 아닙니다.
+      개별 제품의 실제 농도와 제형이 확인되지 않으면 판단을 제한합니다.
+    </div>
+  </div>
+
+</section>
+
+<div class="footer">
+  SKINMIX · COSMETIC INGREDIENT ANALYSIS SYSTEM · VERSION 1.0
+</div>
+
+</main>
+</div>
+
+
+<!-- MOBILE NAV -->
+
+<nav class="mobile-nav">
+  <button class="active" data-view="dashboard">
+    <span class="nav-icon">▦</span>홈
+  </button>
+  <button data-view="products">
+    <span class="nav-icon">▤</span>제품
+  </button>
+  <button data-view="analysis">
+    <span class="nav-icon">⌕</span>분석
+  </button>
+  <button data-view="routine">
+    <span class="nav-icon">☷</span>루틴
+  </button>
+  <button data-view="database">
+    <span class="nav-icon">▥</span>성분
+  </button>
+</nav>
+
+
+<script>
+
+/* ==========================================
+   1. LOCAL DATABASE
+========================================== */
+
+const DB_NAME = "SKINMIX_DB";
+const DB_VERSION = 1;
+
+let db = null;
+let products = [];
+let routine = {
+  morning: [],
+  night: []
+};
+
+const STORAGE_KEY = "skinmix_backup_v1";
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+
+    if (!window.indexedDB) {
+      reject(new Error("IndexedDB is not supported."));
+      return;
+    }
+
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+    request.onupgradeneeded = event => {
+      const database = event.target.result;
+
+      if (!database.objectStoreNames.contains("products")) {
+        database.createObjectStore("products", {keyPath:"id"});
+      }
+
+      if (!database.objectStoreNames.contains("settings")) {
+        database.createObjectStore("settings", {keyPath:"key"});
+      }
+    };
+
+    request.onsuccess = () => {
+      db = request.result;
+      resolve(db);
+    };
+
+    request.onerror = () => reject(request.error);
+
+  });
+}
+
+function storeData(store, mode, data) {
+  return new Promise((resolve, reject) => {
+
+    const transaction = db.transaction(store, mode);
+    const objectStore = transaction.objectStore(store);
+
+    if (Array.isArray(data)) {
+      data.forEach(item => objectStore.put(item));
+    } else {
+      objectStore.put(data);
+    }
+
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
+
+  });
+}
+
+function getAll(store) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(store, "readonly");
+    const request = transaction.objectStore(store).getAll();
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function deleteItem(store, key) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(store, "readwrite");
+    transaction.objectStore(store).delete(key);
+
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
+
+function getSetting(key) {
+  return new Promise(resolve => {
+    const transaction = db.transaction("settings", "readonly");
+    const request = transaction.objectStore("settings").get(key);
+
+    request.onsuccess = () => resolve(request.result?.value);
+    request.onerror = () => resolve(null);
+  });
+}
+
+
+/* ==========================================
+   2. INGREDIENT DICTIONARY
+========================================== */
+
+const INGREDIENTS = {
+
+  "water": {
+    ko:"정제수",
+    function:"용매"
+  },
+
+  "glycerin": {
+    ko:"글리세린",
+    function:"보습제"
+  },
+
+  "niacinamide": {
+    ko:"나이아신아마이드",
+    function:"피부 컨디셔닝"
+  },
+
+  "hyaluronic acid": {
+    ko:"히알루론산",
+    function:"보습"
+  },
+
+  "sodium hyaluronate": {
+    ko:"소듐하이알루로네이트",
+    function:"보습"
+  },
+
+  "retinol": {
+    ko:"레티놀",
+    function:"피부 컨디셔닝"
+  },
+
+  "retinal": {
+    ko:"레티날",
+    function:"피부 컨디셔닝"
+  },
+
+  "retinaldehyde": {
+    ko:"레티날",
+    function:"피부 컨디셔닝"
+  },
+
+  "ascorbic acid": {
+    ko:"아스코빅애씨드",
+    function:"항산화"
+  },
+
+  "3-o-ethyl ascorbic acid": {
+    ko:"에틸아스코빅애씨드",
+    function:"항산화"
+  },
+
+  "ascorbyl glucoside": {
+    ko:"아스코빌글루코사이드",
+    function:"항산화"
+  },
+
+  "salicylic acid": {
+    ko:"살리실릭애씨드",
+    function:"각질 관리"
+  },
+
+  "glycolic acid": {
+    ko:"글라이콜릭애씨드",
+    function:"각질 관리"
+  },
+
+  "lactic acid": {
+    ko:"락틱애씨드",
+    function:"각질 관리"
+  },
+
+  "mandelic acid": {
+    ko:"만델릭애씨드",
+    function:"각질 관리"
+  },
+
+  "gluconolactone": {
+    ko:"글루코노락톤",
+    function:"각질 관리"
+  },
+
+  "panthenol": {
+    ko:"판테놀",
+    function:"보습 및 피부 컨디셔닝"
+  },
+
+  "ceramide np": {
+    ko:"세라마이드 NP",
+    function:"피부 컨디셔닝"
+  },
+
+  "ceramide ap": {
+    ko:"세라마이드 AP",
+    function:"피부 컨디셔닝"
+  },
+
+  "ceramide eop": {
+    ko:"세라마이드 EOP",
+    function:"피부 컨디셔닝"
+  },
+
+  "tocopherol": {
+    ko:"토코페롤",
+    function:"항산화"
+  },
+
+  "squalane": {
+    ko:"스쿠알란",
+    function:"피부 컨디셔닝"
+  },
+
+  "allantoin": {
+    ko:"알란토인",
+    function:"피부 컨디셔닝"
+  },
+
+  "centella asiatica extract": {
+    ko:"병풀추출물",
+    function:"피부 컨디셔닝"
+  },
+
+  "zinc oxide": {
+    ko:"징크옥사이드",
+    function:"자외선 차단제 성분"
+  },
+
+  "titanium dioxide": {
+    ko:"티타늄디옥사이드",
+    function:"자외선 차단제 성분"
+  },
+
+  "benzoyl peroxide": {
+    ko:"벤조일퍼옥사이드",
+    function:"여드름 피부 관리"
+  },
+
+  "azelaic acid": {
+    ko:"아젤라익애씨드",
+    function:"피부 컨디셔닝"
+  },
+
+  "urea": {
+    ko:"우레아",
+    function:"보습 및 각질 관리"
+  },
+
+  "dimethicone": {
+    ko:"디메치콘",
+    function:"피부 보호 및 컨디셔닝"
+  },
+
+  "butylene glycol": {
+    ko:"부틸렌글라이콜",
+    function:"보습 및 용매"
+  },
+
+  "propanediol": {
+    ko:"프로판다이올",
+    function:"보습 및 용매"
+  },
+
+  "phenoxyethanol": {
+    ko:"페녹시에탄올",
+    function:"보존제"
+  }
+
+};
+
+
+/* ==========================================
+   3. INGREDIENT NORMALIZATION
+========================================== */
+
+function normalizeText(value) {
+
+  return String(value || "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g," ");
+
+}
+
+const ALIASES = {
+
+  "히알루론산":"hyaluronic acid",
+  "하이알루론산":"hyaluronic acid",
+  "소듐하이알루로네이트":"sodium hyaluronate",
+  "나이아신아마이드":"niacinamide",
+  "레티놀":"retinol",
+  "레티날":"retinal",
+  "비타민c":"ascorbic acid",
+  "아스코빅애씨드":"ascorbic acid",
+  "글리세린":"glycerin",
+  "판테놀":"panthenol",
+  "살리실릭애씨드":"salicylic acid",
+  "글라이콜릭애씨드":"glycolic acid",
+  "락틱애씨드":"lactic acid",
+  "만델릭애씨드":"mandelic acid",
+  "벤조일퍼옥사이드":"benzoyl peroxide",
+  "아젤라익애씨드":"azelaic acid",
+  "세라마이드np":"ceramide np",
+  "세라마이드ap":"ceramide ap",
+  "세라마이드eop":"ceramide eop",
+  "정제수":"water"
+
+};
+
+function normalizeIngredient(raw) {
+
+  const value = normalizeText(raw);
+
+  if (ALIASES[value]) {
+    return ALIASES[value];
+  }
+
+  if (INGREDIENTS[value]) {
+    return value;
+  }
+
+  return value;
+
+}
+
+function parseIngredients(text) {
+
+  return [...new Set(
+    String(text || "")
+      .split(/[,\n;]+/)
+      .map(item => normalizeIngredient(item))
+      .filter(item => item.length > 0)
+  )];
+
+}
+
+function ingredientName(key) {
+
+  return INGREDIENTS[key]?.ko || key;
+
+}
+
+function isKnownIngredient(key) {
+
+  return Object.prototype.hasOwnProperty.call(INGREDIENTS,key);
+
+}
+
+
+/* ==========================================
+   4. INTERACTION RULES
+========================================== */
+
+/*
+  주의:
+  아래 규칙은 초기 예시용이다.
+  임상적 안전성 데이터베이스가 아니다.
+  제품별 농도와 pH가 미확인된 경우
+  확정적인 안전 판정을 내리지 않는다.
+*/
+
+const RULES = [
+
+  {
+    id:"R001",
+    a:["retinol","retinal"],
+    b:[
+      "glycolic acid",
+      "lactic acid",
+      "mandelic acid",
+      "salicylic acid",
+      "gluconolactone"
+    ],
+    status:"conditional",
+    title:"레티노이드와 각질 관리 성분의 병용",
+    reason:"레티노이드와 각질 관리 성분을 같은 루틴에 함께 사용하면 피부 자극이나 건조가 증가할 수 있습니다. 성분 자체의 절대적인 화학적 금기는 아니며, 제품 농도와 사용 빈도에 따라 달라집니다.",
+    recommendation:"처음에는 사용 일정을 분리하고 피부 반응을 확인하세요. 자극이 발생하면 사용 빈도를 줄이거나 중단하세요.",
+    evidence:"초기 문헌 기반 주의 규칙. 개별 제품 조합의 직접 임상 검증은 수행하지 않음."
+  },
+
+  {
+    id:"R002",
+    a:["benzoyl peroxide"],
+    b:["retinol"],
+    status:"conditional",
+    title:"벤조일퍼옥사이드와 레티놀",
+    reason:"일부 레티노이드 제형은 벤조일퍼옥사이드와 함께 사용할 때 안정성 문제가 생길 수 있습니다. 모든 레티노이드에 동일하게 적용되는 것은 아닙니다.",
+    recommendation:"제품별 제형과 제조사 안내를 확인하세요. 트레티노인 등 의약품 성분은 별도 전문가 지침을 따르세요.",
+    evidence:"성분 및 제형별 차이가 있는 알려진 상호작용. 일반 화장품 전체에 일괄 적용할 수 없음."
+  },
+
+  {
+    id:"R003",
+    a:["ascorbic acid"],
+    b:["niacinamide"],
+    status:"compatible",
+    title:"비타민 C와 나이아신아마이드",
+    reason:"일반적인 사용 조건에서 두 성분이 함께 사용될 수 있으며, 무조건 분리해야 한다는 주장은 근거가 충분하지 않습니다.",
+    recommendation:"제품의 제형, pH, 농도와 개인의 피부 반응을 확인하세요.",
+    evidence:"일반적인 병용 가능성에 관한 문헌. 모든 제품의 안정성이나 효능을 보증하지 않음."
+  }
+
+];
+
+
+/* ==========================================
+   5. PRODUCT MANAGEMENT
+========================================== */
+
+function createId() {
+
+  return "P" + Date.now().toString(36) +
+    Math.random().toString(36).slice(2,6);
+
+}
+
+function escapeHTML(value) {
+
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[char]);
+
+}
+
+async function saveProduct(product) {
+
+  const index = products.findIndex(p => p.id === product.id);
+
+  if (index >= 0) {
+    products[index] = product;
+  } else {
+    products.push(product);
+  }
+
+  await storeData("products","readwrite",product);
+
+  renderAll();
+
+}
+
+document.getElementById("productForm")
+.addEventListener("submit",async event => {
+
+  event.preventDefault();
+
+  const id = document.getElementById("editId").value;
+
+  const ingredientText =
+    document.getElementById("ingredients").value;
+
+  const ingredientList = parseIngredients(ingredientText);
+
+  if (!ingredientList.length) {
+    alert("전성분을 입력해주세요.");
+    return;
+  }
+
+  const phInput = document.getElementById("ph").value;
+
+  const product = {
+
+    id:id || createId(),
+
+    name:document.getElementById("productName").value.trim(),
+
+    brand:document.getElementById("brand").value.trim(),
+
+    category:document.getElementById("category").value,
+
+    ingredientText,
+
+    ingredients:ingredientList,
+
+    ph:phInput === "" ? null : Number(phInput),
+
+    concentration:document.getElementById("concentration").value.trim(),
+
+    source:document.getElementById("source").value,
+
+    memo:document.getElementById("memo").value.trim(),
+
+    updatedAt:new Date().toISOString(),
+
+    createdAt:
+      products.find(p => p.id === id)?.createdAt ||
+      new Date().toISOString()
+
+  };
+
+  await saveProduct(product);
+
+  resetProductForm();
+
+  alert("화장품이 저장되었습니다.");
+
+});
+
+
+function resetProductForm() {
+
+  document.getElementById("productForm").reset();
+
+  document.getElementById("editId").value = "";
+
+  document.getElementById("formTitle").textContent = "화장품 등록";
+
+  document.getElementById("cancelEdit").style.display = "none";
+
+}
+
+document.getElementById("cancelEdit")
+.addEventListener("click",resetProductForm);
+
+
+function editProduct(id) {
+
+  const p = products.find(item => item.id === id);
+
+  if (!p) return;
+
+  document.getElementById("editId").value = p.id;
+
+  document.getElementById("productName").value = p.name;
+
+  document.getElementById("brand").value = p.brand;
+
+  document.getElementById("category").value = p.category;
+
+  document.getElementById("ingredients").value = p.ingredientText;
+
+  document.getElementById("ph").value = p.ph ?? "";
+
+  document.getElementById("concentration").value = p.concentration || "";
+
+  document.getElementById("source").value = p.source;
+
+  document.getElementById("memo").value = p.memo || "";
+
+  document.getElementById("formTitle").textContent = "화장품 수정";
+
+  document.getElementById("cancelEdit").style.display = "block";
+
+  showView("products");
+
+  window.scrollTo({top:0,behavior:"smooth"});
+
+}
+
+
+async function deleteProduct(id) {
+
+  if (!confirm("이 화장품을 삭제할까요?")) return;
+
+  products = products.filter(p => p.id !== id);
+
+  await deleteItem("products",id);
+
+  routine.morning = routine.morning.filter(x => x !== id);
+  routine.night = routine.night.filter(x => x !== id);
+
+  await storeData("settings","readwrite",{
+    key:"routine",
+    value:routine
+  });
+
+  renderAll();
+
+}
+
+
+/* ==========================================
+   6. PRODUCT RENDERING
+========================================== */
+
+function productHTML(p) {
+
+  const known = p.ingredients.filter(isKnownIngredient).length;
+
+  const total = p.ingredients.length;
+
+  return `
+    <div class="product-item">
+
+      <div class="product-info">
+
+        <div class="product-name">
+          ${escapeHTML(p.name)}
+        </div>
+
+        <div class="product-meta">
+          ${escapeHTML(p.brand || "브랜드 미입력")}
+          · ${escapeHTML(p.category)}
+        </div>
+
+        <div style="margin-top:9px;">
+          <span class="tag">${total}개 성분</span>
+          <span class="tag ${known === total ? "tag-green":"tag-yellow"}">
+            ${known}/${total}개 사전 식별
+          </span>
+        </div>
+
+      </div>
+
+      <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;">
+
+        <button class="btn btn-outline btn-small"
+        onclick="editProduct('${p.id}')">
+          수정
+        </button>
+
+        <button class="btn btn-danger btn-small"
+        onclick="deleteProduct('${p.id}')">
+          삭제
+        </button>
+
+      </div>
+
+    </div>
+  `;
+
+}
+
+
+function renderProducts() {
+
+  const list = document.getElementById("productList");
+
+  document.getElementById("productCount").textContent =
+    products.length + " PRODUCTS";
+
+  if (!products.length) {
+
+    list.innerHTML = `<div class="empty">등록된 제품이 없습니다.</div>`;
+
+  } else {
+
+    list.innerHTML = products
+      .slice()
+      .reverse()
+      .map(productHTML)
+      .join("");
+
+  }
+
+  document.getElementById("recentProducts").innerHTML =
+    products.length
+    ? products.slice().reverse().slice(0,4).map(productHTML).join("")
+    : `<div class="empty">아직 등록된 화장품이 없습니다.</div>`;
+
+}
+
+
+/* ==========================================
+   7. ANALYSIS ENGINE
+========================================== */
+
+function intersection(a,b) {
+
+  return a.filter(item => b.includes(item));
+
+}
+
+function findRules(a,b) {
+
+  const found = [];
+
+  for (const rule of RULES) {
+
+    const forward =
+      intersection(a,rule.a).length > 0 &&
+      intersection(b,rule.b).length > 0;
+
+    const reverse =
+      intersection(a,rule.b).length > 0 &&
+      intersection(b,rule.a).length > 0;
+
+    if (forward || reverse) {
+
+      found.push(rule);
+
+    }
+
+  }
+
+  return found;
+
+}
+
+
+function analyzePair(productA,productB) {
+
+  const A = productA.ingredients;
+  const B = productB.ingredients;
+
+  const duplicates = intersection(A,B);
+
+  const rules = findRules(A,B);
+
+  const unknownA = A.filter(x => !isKnownIngredient(x));
+  const unknownB = B.filter(x => !isKnownIngredient(x));
+
+  const findings = [];
+
+  rules.forEach(rule => {
+
+    findings.push({
+      ...rule,
+      matched:true
+    });
+
+  });
+
+  const status =
+    rules.some(r => r.status === "conditional")
+    ? "conditional"
+    : rules.some(r => r.status === "caution")
+    ? "caution"
+    : rules.some(r => r.status === "compatible")
+    ? "compatible"
+    : "unknown";
+
+  return {
+
+    productA,
+    productB,
+    duplicates,
+    rules,
+    unknownA,
+    unknownB,
+    status
+
+  };
+
+}
+
+
+function statusLabel(status) {
+
+  const labels = {
+
+    compatible:["일반적으로 병용 가능","tag-green"],
+
+    conditional:["조건부 적합","tag-yellow"],
+
+    caution:["주의","tag-red"],
+
+    unknown:["판단 근거 부족","tag"]
+
+  };
+
+  return labels[status] || labels.unknown;
+
+}
+
+
+function renderPair(result) {
+
+  const [label,tagClass] = statusLabel(result.status);
+
+  const duplicateText = result.duplicates.length
+    ? result.duplicates.map(ingredientName).join(", ")
+    : "확인된 중복 성분 없음";
+
+  const unknownText = [
+    ...result.unknownA,
+    ...result.unknownB
+  ];
+
+  let rulesHTML = result.rules.map(rule => `
+
+    <div class="analysis-result">
+
+      <div class="analysis-title">
+
+        <span>${escapeHTML(rule.title)}</span>
+
+        <span class="tag ${
+          rule.status === "compatible"
+          ? "tag-green":"tag-yellow"
+        }">
+          ${rule.status === "compatible" ? "병용 가능":"조건부"}
+        </span>
+
+      </div>
+
+      <div class="analysis-body">
+
+        <b>분석 근거</b><br>
+        ${escapeHTML(rule.reason)}
+
+        <br><br>
+
+        <b>권장 사항</b><br>
+        ${escapeHTML(rule.recommendation)}
+
+        <br><br>
+
+        <b>근거 수준</b><br>
+        ${escapeHTML(rule.evidence)}
+
+      </div>
+
+    </div>
+
+  `).join("");
+
+  if (!rulesHTML) {
+
+    rulesHTML = `
+      <div class="notice warning">
+        현재 내장 규칙 데이터베이스에서 해당 제품 쌍의
+        명시적인 상호작용 규칙을 찾지 못했습니다.
+        이는 안전성이 검증되었다는 뜻이 아닙니다.
+      </div>
+    `;
+
+  }
+
+  return `
+
+    <div class="card" style="margin-bottom:15px;">
+
+      <div class="analysis-title">
+
+        <span>
+          ${escapeHTML(result.productA.name)}
+          ↔
+          ${escapeHTML(result.productB.name)}
+        </span>
+
+        <span class="tag ${tagClass}">
+          ${label}
+        </span>
+
+      </div>
+
+      <div class="mini-label">DUPLICATED INGREDIENTS</div>
+
+      <div style="font-size:12px;margin:8px 0 16px;">
+        ${escapeHTML(duplicateText)}
+      </div>
+
+      <div class="mini-label">INTERACTION RULES</div>
+
+      <div style="margin-top:10px;">
+        ${rulesHTML}
+      </div>
+
+      ${
+        unknownText.length
+        ? `
+          <div class="notice warning">
+            성분 사전에 등록되지 않은 표기 ${unknownText.length}개가 있습니다.
+            <br>
+            ${unknownText.map(escapeHTML).join(", ")}
+            <br>
+            정확한 성분 식별 전까지 관련 분석은 제한됩니다.
+          </div>
+        `
+        :""
+      }
+
+      ${
+        result.productA.ph === null || result.productB.ph === null
+        ? `
+          <div class="help">
+            제품 pH 정보가 모두 확인되지 않아 pH 관련 평가는 수행하지 않았습니다.
+          </div>
+        `
+        :""
+      }
+
+      <div class="help">
+        이 결과는 등록된 초기 규칙에 따른 제품 쌍 분석이며,
+        임상적 안전성 평가나 개인 피부 반응 예측이 아닙니다.
+      </div>
+
+    </div>
+
+  `;
+
+}
+
+
+function selectAllProducts() {
+
+  document.querySelectorAll(".product-checkbox")
+  .forEach(box => box.checked = true);
+
+}
+
+
+function renderAnalysisSelection() {
+
+  const target = document.getElementById("analysisProductSelection");
+
+  if (!products.length) {
+
+    target.innerHTML = `<div class="empty">먼저 화장품을 등록하세요.</div>`;
+    return;
+
+  }
+
+  target.innerHTML = products.map(p => `
+
+    <label class="product-item" style="cursor:pointer;">
+
+      <div class="product-info">
+
+        <div class="product-name">
+          ${escapeHTML(p.name)}
+        </div>
+
+        <div class="product-meta">
+          ${escapeHTML(p.brand)} · ${escapeHTML(p.category)}
+        </div>
+
+      </div>
+
+      <input type="checkbox"
+        class="product-checkbox"
+        value="${p.id}"
+        style="width:18px;height:18px;accent-color:var(--blue);">
+
+    </label>
+
+  `).join("");
+
+}
+
+
+function runAnalysis() {
+
+  const selected = [
+    ...document.querySelectorAll(".product-checkbox:checked")
+  ].map(box => products.find(p => p.id === box.value))
+  .filter(Boolean);
+
+  const output = document.getElementById("analysisOutput");
+
+  if (selected.length < 2) {
+
+    alert("최소 2개 이상의 제품을 선택해주세요.");
+    return;
+
+  }
+
+  const pairs = [];
+
+  for (let i=0;i<selected.length;i++) {
+
+    for (let j=i+1;j<selected.length;j++) {
+
+      pairs.push(analyzePair(selected[i],selected[j]));
+
+    }
+
+  }
+
+  const allIngredients = [...new Set(
+    selected.flatMap(p => p.ingredients)
+  )];
+
+  const duplicateCounts = {};
+
+  allIngredients.forEach(ingredient => {
+
+    const count = selected.filter(
+      p => p.ingredients.includes(ingredient)
+    ).length;
+
+    if (count > 1) {
+      duplicateCounts[ingredient] = count;
+    }
+
+  });
+
+  const duplicateEntries = Object.entries(duplicateCounts);
+
+  output.innerHTML = `
+
+    <div class="grid">
+
+      <div class="card col-4">
+
+        <div class="stat-label">분석 제품</div>
+        <div class="stat-value">${selected.length}</div>
+        <div class="stat-sub">SELECTED PRODUCTS</div>
+
+      </div>
+
+      <div class="card col-4">
+
+        <div class="stat-label">제품 간 비교</div>
+        <div class="stat-value">${pairs.length}</div>
+        <div class="stat-sub">PAIR COMPARISONS</div>
+
+      </div>
+
+      <div class="card col-4">
+
+        <div class="stat-label">중복 성분</div>
+        <div class="stat-value">${duplicateEntries.length}</div>
+        <div class="stat-sub">DUPLICATED INGREDIENTS</div>
+
+      </div>
+
+      <div class="card col-12">
+
+        <div class="card-heading">전체 성분 중복 분석</div>
+
+        ${
+          duplicateEntries.length
+          ? `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>성분명</th>
+                    <th>포함 제품 수</th>
+                    <th>해석</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${duplicateEntries.map(([key,count]) => `
+                    <tr>
+                      <td>${escapeHTML(ingredientName(key))}</td>
+                      <td>${count}개 제품</td>
+                      <td>중복 확인. 실제 누적 농도는 확인 불가</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          `
+          : `<div class="empty">등록된 제품 간 확인된 중복 성분이 없습니다.</div>`
+        }
+
+      </div>
+
+      <div class="card col-12">
+
+        <div class="card-heading">제품 쌍별 상호작용 분석</div>
+
+        ${pairs.map(renderPair).join("")}
+
+      </div>
+
+      <div class="card col-12">
+
+        <div class="card-heading">분석 한계 및 신뢰도</div>
+
+        <div class="notice warning">
+          이 버전은 제한된 초기 성분 사전과 상호작용 규칙을 사용합니다.
+          <br><br>
+          전성분 입력만으로는 대부분의 정확한 함량과 pH를 알 수 없습니다.
+          따라서 미등록 성분, 농도 미확인, 제형 미확인 등의 정보는
+          확정적인 안전 판정에 사용하지 않습니다.
+        </div>
+
+      </div>
+
+    </div>
+
+  `;
+
+  output.scrollIntoView({behavior:"smooth",block:"start"});
+
+}
+
+
+/* ==========================================
+   8. ROUTINE
+========================================== */
+
+const CATEGORY_ORDER = {
+
+  "클렌저":1,
+  "토너":2,
+  "에센스":3,
+  "세럼":4,
+  "앰플":5,
+  "각질제거제":6,
+  "로션":7,
+  "크림":8,
+  "오일":9,
+  "선크림":10
+
+};
+
+
+function renderRoutineSettings() {
+
+  const target = document.getElementById("routineSettings");
+
+  if (!products.length) {
+
+    target.innerHTML = `<div class="empty">등록된 제품이 없습니다.</div>`;
+    return;
+
+  }
+
+  target.innerHTML = products.map(p => `
+
+    <div class="product-item">
+
+      <div class="product-info">
+
+        <div class="product-name">
+          ${escapeHTML(p.name)}
+        </div>
+
+        <div class="product-meta">
+          ${escapeHTML(p.category)}
+        </div>
+
+      </div>
+
+      <div style="display:flex;gap:12px;font-size:11px;align-items:center;">
+
+        <label>
+          <input type="checkbox" class="morning-check"
+          value="${p.id}"
+          ${routine.morning.includes(p.id)?"checked":""}>
+          아침
+        </label>
+
+        <label>
+          <input type="checkbox" class="night-check"
+          value="${p.id}"
+          ${routine.night.includes(p.id)?"checked":""}>
+          저녁
+        </label>
+
+      </div>
+
+    </div>
+
+  `).join("");
+
+}
+
+
+async function saveRoutine() {
+
+  routine.morning = [
+    ...document.querySelectorAll(".morning-check:checked")
+  ].map(x => x.value);
+
+  routine.night = [
+    ...document.querySelectorAll(".night-check:checked")
+  ].map(x => x.value);
+
+  await storeData("settings","readwrite",{
+    key:"routine",
+    value:routine
+  });
+
+  renderRoutine();
+
+  alert("루틴이 저장되었습니다.");
+
+}
+
+
+function sortRoutine(ids) {
+
+  return ids.map(id => products.find(p => p.id === id))
+    .filter(Boolean)
+    .sort((a,b) =>
+      (CATEGORY_ORDER[a.category] || 99) -
+      (CATEGORY_ORDER[b.category] || 99)
+    );
+
+}
+
+
+function routineHTML(ids) {
+
+  const sorted = sortRoutine(ids);
+
+  if (!sorted.length) {
+
+    return `<div class="empty">등록된 루틴이 없습니다.</div>`;
+
+  }
+
+  return sorted.map((p,index) => `
+
+    <div class="product-item">
+
+      <div class="product-info">
+
+        <div class="mini-label">STEP ${index+1}</div>
+
+        <div class="product-name" style="margin-top:4px;">
+          ${escapeHTML(p.name)}
+        </div>
+
+        <div class="product-meta">
+          ${escapeHTML(p.category)}
+        </div>
+
+      </div>
+
+      <span class="tag">${index+1} 순서</span>
+
+    </div>
+
+  `).join("");
+
+}
+
+
+function renderRoutine() {
+
+  document.getElementById("morningRoutine").innerHTML =
+    routineHTML(routine.morning);
+
+  document.getElementById("nightRoutine").innerHTML =
+    routineHTML(routine.night);
+
+  renderRoutineSettings();
+
+}
+
+
+/* ==========================================
+   9. INGREDIENT DATABASE VIEW
+========================================== */
+
+function renderDatabase(search="") {
+
+  const query = normalizeText(search);
+
+  const entries = Object.entries(INGREDIENTS)
+    .filter(([key,value]) =>
+      key.includes(query) ||
+      value.ko.includes(query)
+    );
+
+  document.getElementById("ingredientTable").innerHTML =
+    entries.map(([key,value]) => `
+
+      <tr>
+        <td>${escapeHTML(value.ko)}</td>
+        <td>${escapeHTML(key)}</td>
+        <td>${escapeHTML(value.function)}</td>
+        <td><span class="tag tag-green">사전 등록</span></td>
+      </tr>
+
+    `).join("") ||
+    `<tr><td colspan="4">검색 결과가 없습니다.</td></tr>`;
+
+  document.getElementById("ruleSummary").innerHTML = `
+
+    <div class="stat-value">${Object.keys(INGREDIENTS).length}</div>
+    <div class="stat-sub">초기 표준 성분 항목</div>
+
+    <div style="margin-top:18px;">
+      <div class="stat-label">
+        상호작용 규칙 ${RULES.length}개
+      </div>
+      <div class="help">
+        각 규칙의 적용 범위와 근거 수준은
+        별도로 검증 및 보완해야 합니다.
+      </div>
+    </div>
+
+  `;
+
+}
+
+
+document.getElementById("ingredientSearch")
+.addEventListener("input",event => {
+
+  renderDatabase(event.target.value);
+
+});
+
+
+/* ==========================================
+   10. NAVIGATION
+========================================== */
+
+const PAGE_NAMES = {
+
+  dashboard:"대시보드",
+  products:"내 화장품",
+  analysis:"성분 궁합 분석",
+  routine:"사용 루틴",
+  database:"성분 데이터"
+
+};
+
+
+function showView(name) {
+
+  document.querySelectorAll(".view").forEach(view => {
+    view.classList.toggle("active",view.id === name);
+  });
+
+  document.querySelectorAll("[data-view]").forEach(button => {
+    button.classList.toggle("active",button.dataset.view === name);
+  });
+
+  document.getElementById("pageTitle").textContent =
+    PAGE_NAMES[name] || "SKINMIX";
+
+  window.scrollTo({top:0,behavior:"smooth"});
+
+}
+
+
+document.querySelectorAll("[data-view]").forEach(button => {
+
+  button.addEventListener("click",() => {
+    showView(button.dataset.view);
+  });
+
+});
+
+
+/* ==========================================
+   11. BACKUP / RESTORE
+========================================== */
+
+function downloadFile(filename,content) {
+
+  const blob = new Blob([content],{
+    type:"application/json;charset=utf-8"
+  });
+
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = filename;
+  link.click();
+
+  URL.revokeObjectURL(url);
+
+}
+
+
+async function exportData() {
+
+  const data = {
+
+    app:"SKINMIX",
+    version:1,
+    exportedAt:new Date().toISOString(),
+    products,
+    routine
+
+  };
+
+  downloadFile(
+    "SKINMIX_BACKUP.json",
+    JSON.stringify(data,null,2)
+  );
+
+}
+
+
+async function importData(event) {
+
+  const file = event.target.files[0];
+
+  if (!file) return;
+
+  try {
+
+    const text = await file.text();
+    const data = JSON.parse(text);
+
+    if (
+      data.app !== "SKINMIX" ||
+      !Array.isArray(data.products)
+    ) {
+      throw new Error("올바른 SKINMIX 백업 파일이 아닙니다.");
+    }
+
+    if (!confirm("현재 제품 데이터를 백업 파일 내용으로 교체할까요?")) {
+      return;
+    }
+
+    const transaction = db.transaction(
+      ["products","settings"],
+      "readwrite"
+    );
+
+    const productStore = transaction.objectStore("products");
+
+    productStore.clear();
+
+    data.products.forEach(p => {
+
+      if (
+        p &&
+        typeof p.id === "string" &&
+        typeof p.name === "string" &&
+        Array.isArray(p.ingredients)
+      ) {
+        productStore.put(p);
+      }
+
+    });
+
+    transaction.objectStore("settings").put({
+      key:"routine",
+      value:data.routine || {morning:[],night:[]}
+    });
+
+    transaction.oncomplete = async () => {
+
+      await initialize();
+
+      alert("백업 데이터를 복원했습니다.");
+
+    };
+
+    transaction.onerror = () => {
+      alert("복원 중 오류가 발생했습니다.");
+    };
+
+  } catch(error) {
+
+    alert("파일을 읽을 수 없습니다: " + error.message);
+
+  }
+
+  event.target.value = "";
+
+}
+
+
+/* ==========================================
+   12. DASHBOARD
+========================================== */
+
+function renderDashboard() {
+
+  const allIngredients = new Set(
+    products.flatMap(p => p.ingredients)
+  );
+
+  const pairs = products.length * (products.length - 1) / 2;
+
+  document.getElementById("statProducts").textContent =
+    products.length;
+
+  document.getElementById("statIngredients").textContent =
+    allIngredients.size;
+
+  document.getElementById("statPairs").textContent =
+    pairs;
+
+}
+
+
+function renderAll() {
+
+  renderProducts();
+
+  renderDashboard();
+
+  renderAnalysisSelection();
+
+  renderRoutine();
+
+  renderDatabase();
+
+}
+
+
+/* ==========================================
+   13. INITIALIZATION
+========================================== */
+
+async function initialize() {
+
+  try {
+
+    await openDB();
+
+    products = await getAll("products");
+
+    routine = await getSetting("routine") || {
+      morning:[],
+      night:[]
+    };
+
+    // 삭제된 제품이 루틴에 남지 않도록 정리
+    const validIds = new Set(products.map(p => p.id));
+
+    routine.morning = routine.morning.filter(id => validIds.has(id));
+    routine.night = routine.night.filter(id => validIds.has(id));
+
+    renderAll();
+
+  } catch(error) {
+
+    console.error(error);
+
+    alert(
+      "데이터베이스를 초기화할 수 없습니다. " +
+      "브라우저에서 IndexedDB를 지원하는지 확인해주세요."
+    );
+
+  }
+
+}
+
+initialize();
+
+</script>
+
+</body>
+</html>
