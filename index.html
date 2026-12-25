@@ -2955,5 +2955,45 @@ window.searchOnlineProducts = searchOnlineProducts;
 window.smShowSection = smShowSection;
 
 </script>
+<script>
+/* 중요 성분 버튼: 누르면 성분 칸에 추가, 다시 누르면 삭제 */
+(() => {
+  const list = [["레티놀","레티놀"],["레티날","레티날"],["비타민C","아스코빅애씨드"],["나이아신아마이드","나이아신아마이드"],
+    ["AHA(글라이콜릭)","글라이콜릭애씨드"],["AHA(락틱)","락틱애씨드"],["BHA(살리실산)","살리실릭애씨드"],["PHA","글루코노락톤"],
+    ["벤조일퍼옥사이드","벤조일퍼옥사이드"],["아젤라익","아젤라익애씨드"],["히알루론산","히알루론산"],["세라마이드","세라마이드 NP"],["판테놀","판테놀"],["병풀","병풀추출물"]];
+  const box = document.getElementById("ingredients");
+  if (!box) return;
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px";
+  const items = () => box.value.split(/[,\n]+/).map(v => v.trim()).filter(Boolean);
+  const buttons = list.map(([label, value]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.onclick = () => {
+      const now = items();
+      box.value = (now.includes(value) ? now.filter(v => v !== value) : [...now, value]).join(", ");
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      paint();
+    };
+    wrap.appendChild(b);
+    return [b, value];
+  });
+  function paint() {
+    const now = items();
+    buttons.forEach(([b, value]) => {
+      const on = now.includes(value);
+      b.className = "btn " + (on ? "btn-blue" : "btn-outline");
+      b.setAttribute("aria-pressed", on);
+    });
+  }
+  box.before(wrap);
+  box.addEventListener("input", paint);
+  /* 제품 수정·초기화·검색 선택처럼 코드로 값이 바뀐 뒤에도 표시 갱신 */
+  document.addEventListener("click", () => setTimeout(paint, 100));
+  document.getElementById("productForm")?.addEventListener("submit", () => setTimeout(paint, 500));
+  paint();
+})();
+</script>
 </body>
 </html>
