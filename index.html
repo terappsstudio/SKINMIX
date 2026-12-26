@@ -18,6 +18,7 @@ textarea{min-height:120px;resize:vertical}.grid{display:grid;grid-template-colum
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.secondary{background:#e8edf4;color:#1d293b}.danger{background:#a83232}
 .item{border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin:10px 0}.item strong{display:block}.tag{display:inline-block;background:#edf2f7;padding:3px 7px;border-radius:6px;font-size:12px;margin:5px 4px 0 0}
 .status{font-size:13px;margin-top:10px;white-space:pre-wrap}.ok{color:#13734e}.err{color:#b42318}
+.product-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.product-actions .btn{font-size:13px;padding:8px 11px}.detail-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin:12px 0}.detail-row{padding:8px 0;border-bottom:1px solid #e7ecf2}.detail-row:last-child{border-bottom:0}.detail-label{font-size:12px;color:#64748b;font-weight:700;margin-bottom:4px}.detail-value{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}.detail-photo{display:block;max-width:100%;max-height:320px;object-fit:contain;margin:10px auto;border-radius:10px}#editModeNotice{display:none;background:#edf5ff;border:1px solid #c7ddf7;padding:12px;border-radius:10px;margin:12px 0}
 .photo-box{border:1px dashed #aab6c7;background:#f8fafc;border-radius:12px;padding:16px;margin:14px 0}
 .photo-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .photo-actions label{margin:0;text-align:center}
@@ -64,7 +65,8 @@ button:disabled{opacity:.55;cursor:not-allowed}
   </section>
 
   <section id="add" class="panel">
-    <h2>제품 등록</h2>
+    <h2 id="formHeading">제품 등록</h2>
+    <div id="editModeNotice">기존 제품을 수정하고 있습니다. 저장하면 새 제품이 추가되는 것이 아니라 기존 제품 정보가 업데이트됩니다.</div>
     <p class="muted">제품 뒷면의 전성분 사진을 올리면 문자를 읽어 전성분 입력란에 채웁니다. 사진 인식 후 결과를 확인하고 저장하세요.</p>
     <form id="productForm">
       <div class="photo-box">
@@ -110,7 +112,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
         <div><label for="sourceUrl">출처 URL</label><input id="sourceUrl" type="url" placeholder="https://..."></div>
       </div>
       <label for="note">메모</label><textarea id="note" style="min-height:65px" placeholder="구매 시기, 사용감 등"></textarea>
-      <div class="actions"><button class="btn" type="submit">제품 저장</button><button class="btn secondary" type="reset">입력 초기화</button></div>
+      <div class="actions"><button class="btn" id="saveProductBtn" type="submit">제품 저장</button><button class="btn secondary" type="reset">입력 초기화</button><button class="btn secondary" id="cancelEditBtn" type="button" hidden>수정 취소</button></div>
     </form>
     <div id="formStatus" class="status"></div>
   </section>
@@ -118,6 +120,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
   <section id="products" class="panel">
     <h2>내 화장품</h2>
     <div id="productList"></div>
+    <div id="productDetail" class="detail-box" hidden></div>
   </section>
 
   <section id="data" class="panel">
@@ -151,6 +154,9 @@ let selectedPhotoData = null;
 let selectedPhotoName = "";
 let ocrWorker = null;
 let ocrBusy = false;
+let editingProductId = null;
+let editingSourceId = null;
+let photoWasCleared = false;
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -218,6 +224,7 @@ async function refresh() {
   list.replaceChildren();
   if (!products.length) {
     list.innerHTML='<p class="muted">아직 등록된 제품이 없습니다.</p>';
+    document.getElementById("productDetail").hidden=true;
     return;
   }
   products.sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""));
@@ -231,18 +238,119 @@ async function refresh() {
     meta.textContent=[p.market,p.variant,p.ingredientStatus].filter(Boolean).join(" / ");
     const tags=document.createElement("div");
     tags.innerHTML=`<span class="tag">출처: ${escapeHTML(p.sourceType||"미확인")}</span><span class="tag">전성분: ${p.inciText ? "입력됨" : "없음"}</span>${p.photoData ? '<span class="tag">원본 사진 보관</span>' : ''}`;
+    const actions=document.createElement("div");
+    actions.className="product-actions";
+    const detail=document.createElement("button");
+    detail.className="btn secondary"; detail.type="button"; detail.textContent="상세 보기";
+    detail.addEventListener("click",()=>showProductDetail(p.id));
+    const edit=document.createElement("button");
+    edit.className="btn"; edit.type="button"; edit.textContent="수정";
+    edit.addEventListener("click",()=>editProduct(p.id));
     const del=document.createElement("button");
     del.className="btn danger"; del.type="button"; del.textContent="제품 삭제";
     del.addEventListener("click",async()=>{
-      if(!confirm("이 제품을 SKINMIX 2.0에서 삭제할까요?")) return;
-      await remove("products",p.id);
-      const related=await getAll("sources");
-      for(const s of related) if(s.productId===p.id) await remove("sources",s.id);
-      await refresh();
+      if(!confirm(`'${p.name}' 제품과 연결된 출처 기록을 삭제할까요? 이 작업은 되돌릴 수 없습니다.`)) return;
+      try {
+        await remove("products",p.id);
+        const related=await getAll("sources");
+        for(const source of related) if(source.productId===p.id) await remove("sources",source.id);
+        if(editingProductId===p.id) clearEditMode();
+        const detailBox=document.getElementById("productDetail");
+        if(detailBox.dataset.productId===p.id) detailBox.hidden=true;
+        await refresh();
+      } catch(error) { alert("삭제하지 못했습니다: "+error.message); }
     });
-    article.append(title,meta,tags,del); list.append(article);
+    actions.append(detail,edit,del);
+    article.append(title,meta,tags,actions);
+    list.append(article);
   }
 }
+
+async function showProductDetail(id) {
+  const [products,sources]=await Promise.all([getAll("products"),getAll("sources")]);
+  const product=products.find(item=>item.id===id);
+  if(!product) return;
+  const source=sources.find(item=>item.productId===id);
+  const box=document.getElementById("productDetail");
+  box.replaceChildren();
+  box.dataset.productId=id;
+  box.hidden=false;
+  const heading=document.createElement("h3");
+  heading.textContent="제품 상세 정보";
+  box.append(heading);
+  if(product.photoData) {
+    const img=document.createElement("img");
+    img.className="detail-photo"; img.src=product.photoData; img.alt="저장된 제품 사진";
+    box.append(img);
+  }
+  const rows=[
+    ["브랜드",product.brand], ["제품명",product.name], ["판매 국가/시장",product.market],
+    ["제품 종류·용량·버전",product.variant], ["전성분 원문",product.inciText],
+    ["전성분 상태",product.ingredientStatus], ["출처 유형",product.sourceType],
+    ["출처 URL",product.sourceUrl || (source&&source.url)], ["메모",product.note],
+    ["등록일",product.createdAt], ["최근 수정일",product.updatedAt]
+  ];
+  for(const [label,value] of rows) {
+    const row=document.createElement("div"); row.className="detail-row";
+    const name=document.createElement("div"); name.className="detail-label"; name.textContent=label;
+    const content=document.createElement("div"); content.className="detail-value"; content.textContent=value||"미입력";
+    row.append(name,content); box.append(row);
+  }
+  const close=document.createElement("button");
+  close.type="button"; close.className="btn secondary"; close.textContent="상세 닫기";
+  close.addEventListener("click",()=>{box.hidden=true;});
+  box.append(close);
+  box.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+
+async function editProduct(id) {
+  const [products,sources]=await Promise.all([getAll("products"),getAll("sources")]);
+  const product=products.find(item=>item.id===id);
+  if(!product) { alert("제품 정보를 찾을 수 없습니다."); return; }
+  const source=sources.find(item=>item.productId===id);
+  editingProductId=id;
+  editingSourceId=source ? source.id : null;
+  document.getElementById("formStatus").textContent="";
+  photoWasCleared=false;
+  document.getElementById("brand").value=product.brand||"";
+  document.getElementById("productName").value=product.name||"";
+  document.getElementById("market").value=product.market||"대한민국";
+  document.getElementById("variant").value=product.variant||"";
+  document.getElementById("inci").value=product.inciText||"";
+  document.getElementById("sourceType").value=product.sourceType||"unknown";
+  document.getElementById("sourceUrl").value=product.sourceUrl||(source&&source.url)||"";
+  document.getElementById("note").value=product.note||"";
+  selectedPhotoData=null;
+  selectedPhotoName="";
+  const preview=document.getElementById("photoPreview");
+  if(product.photoData) { preview.src=product.photoData; preview.style.display="block"; }
+  else { preview.removeAttribute("src"); preview.style.display="none"; }
+  document.getElementById("cameraPhoto").value="";
+  document.getElementById("galleryPhoto").value="";
+  document.getElementById("runOcrBtn").disabled=!product.photoData;
+  setOcrStatus(product.photoData ? "기존 사진이 표시되어 있습니다. 새 사진을 선택하면 교체됩니다." : "저장된 사진이 없습니다.");
+  document.getElementById("formHeading").textContent="제품 정보 수정";
+  document.getElementById("saveProductBtn").textContent="수정 내용 저장";
+  document.getElementById("editModeNotice").style.display="block";
+  document.getElementById("cancelEditBtn").hidden=false;
+  document.getElementById("productDetail").hidden=true;
+  document.querySelector('nav button[data-tab="add"]').click();
+  document.getElementById("add").scrollIntoView({behavior:"smooth"});
+}
+
+function clearEditMode() {
+  editingProductId=null;
+  editingSourceId=null;
+  photoWasCleared=false;
+  document.getElementById("productForm").reset();
+  document.getElementById("formHeading").textContent="제품 등록";
+  document.getElementById("saveProductBtn").textContent="제품 저장";
+  document.getElementById("editModeNotice").style.display="none";
+  document.getElementById("cancelEditBtn").hidden=true;
+  resetPhoto();
+  document.getElementById("market").value="대한민국";
+}
+
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
@@ -311,6 +419,7 @@ async function handlePhoto(file) {
     setOcrStatus("사진을 준비하고 있습니다...");
     selectedPhotoData=await compressImage(file);
     selectedPhotoName=file.name||"product-photo.jpg";
+    photoWasCleared=false;
     const preview=document.getElementById("photoPreview");
     preview.src=selectedPhotoData;
     preview.style.display="block";
@@ -325,6 +434,7 @@ document.getElementById("cameraPhoto").addEventListener("change",e=>handlePhoto(
 document.getElementById("galleryPhoto").addEventListener("change",e=>handlePhoto(e.target.files[0]));
 document.getElementById("clearPhotoBtn").addEventListener("click",()=>{
   if(ocrBusy) return;
+  if(editingProductId) photoWasCleared=true;
   resetPhoto();
 });
 
@@ -383,40 +493,63 @@ document.getElementById("productForm").addEventListener("submit",async event=>{
   if(!name) return;
   const inciText=document.getElementById("inci").value.trim();
   const sourceType=document.getElementById("sourceType").value;
-  const id=uid("prd");
-  const product={
-    id, brand:document.getElementById("brand").value.trim(), name,
-    market:document.getElementById("market").value.trim(),
-    variant:document.getElementById("variant").value.trim(),
-    inciText,
-    ingredientStatus:sourceType==="photo_ocr" ? "ocr_unverified" : "unverified",
-    sourceType,
-    photoData:selectedPhotoData,
-    photoName:selectedPhotoName||null,
-    ocrText:sourceType==="photo_ocr" ? inciText : null,
-    note:document.getElementById("note").value.trim(),
-    createdAt:nowISO(), updatedAt:nowISO()
-  };
+  const sourceUrl=document.getElementById("sourceUrl").value.trim();
+  const stamp=nowISO();
+  const isEditing=Boolean(editingProductId);
   try {
-    await put("products",product);
-    const url=document.getElementById("sourceUrl").value.trim();
-    if(url || sourceType!=="unknown") {
-      await put("sources",{
-        id:uid("src"), productId:id, type:sourceType,
-        url:url||null, checkedAt:null,
-        status:sourceType==="photo_ocr" ? "ocr_unverified" : "user_provided",
-        createdAt:nowISO()
-      });
+    let product;
+    if(isEditing) {
+      const existing=(await getAll("products")).find(item=>item.id===editingProductId);
+      if(!existing) throw new Error("수정할 기존 제품을 찾을 수 없습니다.");
+      product={...existing,
+        brand:document.getElementById("brand").value.trim(), name,
+        market:document.getElementById("market").value.trim(),
+        variant:document.getElementById("variant").value.trim(), inciText,
+        ingredientStatus:sourceType==="photo_ocr" ? "ocr_unverified" : (existing.ingredientStatus||"unverified"),
+        sourceType, sourceUrl:sourceUrl||null,
+        note:document.getElementById("note").value.trim(), updatedAt:stamp
+      };
+      if(selectedPhotoData) { product.photoData=selectedPhotoData; product.photoName=selectedPhotoName||null; }
+      else if(photoWasCleared) { delete product.photoData; delete product.photoName; }
+      await put("products",product);
+      const allSources=await getAll("sources");
+      const oldSource=allSources.find(item=>item.id===editingSourceId) || allSources.find(item=>item.productId===product.id);
+      if(oldSource) {
+        await put("sources",{...oldSource,type:sourceType,url:sourceUrl||null,status:sourceType==="photo_ocr"?"ocr_unverified":"user_provided",updatedAt:stamp});
+      } else if(sourceUrl || sourceType!=="unknown") {
+        await put("sources",{id:uid("src"),productId:product.id,type:sourceType,url:sourceUrl||null,checkedAt:null,status:sourceType==="photo_ocr"?"ocr_unverified":"user_provided",createdAt:stamp});
+      }
+      document.getElementById("formStatus").textContent="제품 정보를 수정했습니다. 기존 제품 ID와 등록일은 유지했습니다.";
+    } else {
+      const id=uid("prd");
+      product={id,brand:document.getElementById("brand").value.trim(),name,
+        market:document.getElementById("market").value.trim(),
+        variant:document.getElementById("variant").value.trim(),inciText,
+        ingredientStatus:sourceType==="photo_ocr"?"ocr_unverified":"unverified",
+        sourceType,sourceUrl:sourceUrl||null,
+        photoData:selectedPhotoData,photoName:selectedPhotoName||null,
+        ocrText:sourceType==="photo_ocr"?inciText:null,
+        note:document.getElementById("note").value.trim(),createdAt:stamp,updatedAt:stamp};
+      await put("products",product);
+      if(sourceUrl || sourceType!=="unknown") {
+        await put("sources",{id:uid("src"),productId:id,type:sourceType,url:sourceUrl||null,checkedAt:null,status:sourceType==="photo_ocr"?"ocr_unverified":"user_provided",createdAt:stamp});
+      }
+      document.getElementById("formStatus").textContent="제품을 저장했습니다. 전성분은 검증되지 않은 상태로 기록했습니다.";
     }
-    document.getElementById("formStatus").textContent="제품을 저장했습니다. "+(sourceType==="photo_ocr"?"사진 OCR 인식 결과는 미검증 상태로 저장했습니다.":"전성분은 아직 검증되지 않은 상태로 기록했습니다.");
     document.getElementById("formStatus").className="status ok";
-    event.target.reset();
-    resetPhoto();
+    clearEditMode();
     await refresh();
+    document.querySelector('nav button[data-tab="products"]').click();
   } catch(error) {
     document.getElementById("formStatus").textContent="저장에 실패했습니다: "+error.message;
     document.getElementById("formStatus").className="status err";
   }
+});
+
+document.getElementById("cancelEditBtn").addEventListener("click",()=>{
+  if(!confirm("수정 중인 내용을 버리고 돌아갈까요? 저장된 제품은 변경되지 않습니다.")) return;
+  clearEditMode();
+  document.querySelector('nav button[data-tab="products"]').click();
 });
 
 document.getElementById("exportBtn").addEventListener("click",async()=>{
