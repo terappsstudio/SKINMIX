@@ -36,6 +36,15 @@ textarea{min-height:120px;resize:vertical}.grid{display:grid;grid-template-colum
 .progress-track{height:8px;background:#e8edf4;border-radius:20px;overflow:hidden;margin-top:10px}
 #ocrProgressBar{height:100%;width:0;background:#176b57;transition:width .2s}
 .ocr-help{background:#eef5ff;border-radius:9px;padding:11px;margin-top:10px}
+.crop-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.crop-editor{display:none;border:1px solid #cbd5e1;border-radius:12px;padding:10px;margin-top:12px;background:#f8fafc}
+.crop-canvas-wrap{position:relative;width:100%;overflow:hidden;background:#111827;border-radius:8px;touch-action:none}
+#cropCanvas{display:block;width:100%;height:auto;max-height:55vh;object-fit:contain;touch-action:none;cursor:crosshair}
+.crop-tip{font-size:12px;color:#475569;line-height:1.5;margin:8px 0}
+.ocr-options{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.ocr-options label{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:500}
+.ocr-options input{width:auto}
+.crop-selected{font-size:12px;color:#176b57;font-weight:650;margin-top:7px}
 button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:600px){.grid{grid-template-columns:1fr}.top{padding:20px}.photo-actions{grid-template-columns:1fr}}
 </style>
@@ -103,8 +112,25 @@ button:disabled{opacity:.55;cursor:not-allowed}
           </div>
           <img id="backPhotoPreview" class="photo-preview" alt="제품 뒷면 사진 미리보기">
           <div class="actions">
-            <button class="btn" id="runOcrBtn" type="button" disabled>뒷면 사진에서 글자 인식</button>
+            <button class="btn" id="runOcrBtn" type="button" disabled>선택 영역 글자 인식</button>
+            <button class="btn secondary" id="openCropBtn" type="button" disabled>인식할 부분 선택</button>
+            <button class="btn secondary" id="runFullOcrBtn" type="button" disabled>사진 전체 인식</button>
             <button class="btn secondary" id="clearBackPhotoBtn" type="button">뒷면 사진 지우기</button>
+          </div>
+          <div class="crop-editor" id="cropEditor">
+            <strong>전성분 영역 선택</strong>
+            <p class="crop-tip">사진에서 전성분 글자가 시작되는 곳부터 끝나는 곳까지 손가락이나 마우스로 드래그해 사각형을 그려 주세요. 사용법·주의사항은 선택하지 않는 것이 좋아요.</p>
+            <div class="crop-canvas-wrap"><canvas id="cropCanvas"></canvas></div>
+            <div class="crop-selected" id="cropSelectionStatus">선택 영역이 없습니다.</div>
+            <div class="crop-tools">
+              <button class="btn" id="useCropBtn" type="button" disabled>이 영역 사용</button>
+              <button class="btn secondary" id="resetCropBtn" type="button">선택 초기화</button>
+              <button class="btn secondary" id="closeCropBtn" type="button">닫기</button>
+            </div>
+          </div>
+          <div class="ocr-options">
+            <label><input type="checkbox" id="enhanceOcr" checked> 글자 선명도·대비 보정</label>
+            <label><input type="checkbox" id="upscaleOcr" checked> 작은 글씨 확대</label>
           </div>
         </div>
         <div id="ocrStatus" class="status" aria-live="polite"></div>
@@ -196,6 +222,10 @@ let ingredientItems = [];
 let ingredientEditorActive = false;
 let ocrWorker = null;
 let ocrBusy = false;
+let cropSelection = null;
+let cropSourceImage = null;
+let cropPointerStart = null;
+let cropDataForOCR = null;
 let editingProductId = null;
 let editingSourceId = null;
 let photoWasCleared = false;
@@ -431,15 +461,113 @@ function setPhotoPreview(id,data) {
   if(data) { preview.src=data; preview.style.display="block"; }
   else { preview.removeAttribute("src"); preview.style.display="none"; }
 }
+function drawCropCanvas() {
+  if(!selectedBackPhotoData) return;
+  const canvas=document.getElementById("cropCanvas");
+  const ctx=canvas.getContext("2d");
+  const img=new Image();
+  img.onload=()=>{
+    cropSourceImage=img;
+    const maxWidth=1100;
+    const scale=Math.min(1,maxWidth/img.width);
+    canvas.width=Math.round(img.width*scale);
+    canvas.height=Math.round(img.height*scale);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    drawCropSelection();
+  };
+  img.src=selectedBackPhotoData;
+}
+function drawCropSelection() {
+  const canvas=document.getElementById("cropCanvas");
+  if(!canvas.width || !cropSourceImage) return;
+  const ctx=canvas.getContext("2d");
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(cropSourceImage,0,0,canvas.width,canvas.height);
+  if(cropSelection){
+    const {x,y,w,h}=cropSelection;
+    ctx.save();
+    ctx.fillStyle="rgba(15,23,42,.48)";
+    ctx.fillRect(0,0,canvas.width,y);
+    ctx.fillRect(0,y+h,canvas.width,canvas.height-(y+h));
+    ctx.fillRect(0,y,x,h);
+    ctx.fillRect(x+w,y,canvas.width-(x+w),h);
+    ctx.strokeStyle="#16a085"; ctx.lineWidth=Math.max(3,canvas.width/350); ctx.setLineDash([8,5]);
+    ctx.strokeRect(x,y,w,h); ctx.restore();
+    document.getElementById("cropSelectionStatus").textContent="선택 영역: 사진의 일부만 OCR에 사용합니다.";
+    document.getElementById("useCropBtn").disabled=w<12 || h<12;
+  } else {
+    document.getElementById("cropSelectionStatus").textContent="선택 영역이 없습니다. 전성분 부분을 드래그해 주세요.";
+    document.getElementById("useCropBtn").disabled=true;
+  }
+}
+function cropCanvasPoint(event){
+  const canvas=document.getElementById("cropCanvas");
+  const rect=canvas.getBoundingClientRect();
+  return {x:(event.clientX-rect.left)*(canvas.width/rect.width),y:(event.clientY-rect.top)*(canvas.height/rect.height)};
+}
+function makeCropData(){
+  if(!cropSelection || !cropSourceImage) return null;
+  const canvas=document.getElementById("cropCanvas");
+  const sx=cropSourceImage.width/canvas.width;
+  const sy=cropSourceImage.height/canvas.height;
+  const x=Math.max(0,Math.round(cropSelection.x*sx));
+  const y=Math.max(0,Math.round(cropSelection.y*sy));
+  const w=Math.min(cropSourceImage.width-x,Math.round(cropSelection.w*sx));
+  const h=Math.min(cropSourceImage.height-y,Math.round(cropSelection.h*sy));
+  if(w<10 || h<10) return null;
+  const scale=document.getElementById("upscaleOcr").checked?2:1;
+  const out=document.createElement("canvas"); out.width=Math.round(w*scale); out.height=Math.round(h*scale);
+  const ctx=out.getContext("2d");
+  ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality="high";
+  if(document.getElementById("enhanceOcr").checked) ctx.filter="grayscale(1) contrast(1.35) brightness(1.04)";
+  ctx.drawImage(cropSourceImage,x,y,w,h,0,0,out.width,out.height);
+  ctx.filter="none";
+  return out.toDataURL("image/png");
+}
+document.getElementById("openCropBtn").addEventListener("click",()=>{
+  if(!selectedBackPhotoData) return;
+  document.getElementById("cropEditor").style.display="block";
+  cropSelection=null; cropDataForOCR=null; drawCropCanvas();
+});
+document.getElementById("closeCropBtn").addEventListener("click",()=>{document.getElementById("cropEditor").style.display="none";});
+document.getElementById("resetCropBtn").addEventListener("click",()=>{cropSelection=null; cropDataForOCR=null; drawCropSelection();});
+document.getElementById("useCropBtn").addEventListener("click",()=>{
+  cropDataForOCR=makeCropData();
+  if(!cropDataForOCR){setOcrStatus("선택 영역을 다시 지정해 주세요.","err");return;}
+  document.getElementById("cropEditor").style.display="none";
+  document.getElementById("runOcrBtn").disabled=false;
+  setOcrStatus("전성분 영역을 선택했습니다. 이제 선택한 부분만 인식합니다.","ok");
+});
+const cropCanvasEl=document.getElementById("cropCanvas");
+cropCanvasEl.addEventListener("pointerdown",e=>{
+  if(!cropSourceImage) return;
+  cropCanvasEl.setPointerCapture(e.pointerId);
+  const pt=cropCanvasPoint(e); cropPointerStart=pt; cropSelection={x:pt.x,y:pt.y,w:0,h:0}; drawCropSelection();
+});
+cropCanvasEl.addEventListener("pointermove",e=>{
+  if(!cropPointerStart) return;
+  const pt=cropCanvasPoint(e);
+  cropSelection={x:Math.min(cropPointerStart.x,pt.x),y:Math.min(cropPointerStart.y,pt.y),w:Math.abs(pt.x-cropPointerStart.x),h:Math.abs(pt.y-cropPointerStart.y)};
+  drawCropSelection();
+});
+function finishCropPointer(){cropPointerStart=null;}
+cropCanvasEl.addEventListener("pointerup",finishCropPointer);
+cropCanvasEl.addEventListener("pointercancel",finishCropPointer);
+
 function resetPhoto() {
   selectedPhotoData=null; selectedPhotoName="";
   selectedFrontPhotoData=null; selectedFrontPhotoName=""; frontPhotoForOCR=null;
   selectedBackPhotoData=null; selectedBackPhotoName="";
+  cropSelection=null; cropDataForOCR=null; cropSourceImage=null;
+  document.getElementById("cropEditor").style.display="none";
   document.getElementById("frontOcrText").value="";
   document.getElementById("runFrontOcrBtn").disabled=true;
   setPhotoPreview("frontPhotoPreview",null); setPhotoPreview("backPhotoPreview",null);
   ["frontCameraPhoto","frontGalleryPhoto","backCameraPhoto","backGalleryPhoto"].forEach(id=>document.getElementById(id).value="");
   document.getElementById("runOcrBtn").disabled=true;
+  document.getElementById("openCropBtn").disabled=true;
+  document.getElementById("runFullOcrBtn").disabled=true;
   setOcrStatus("제품 사진을 선택하면 미리보기가 표시됩니다.");
   setProgress(0,false);
 }
@@ -480,9 +608,13 @@ async function handlePhoto(file,side) {
       setOcrStatus("제품 앞면 사진이 준비됐습니다.","ok");
     } else {
       selectedBackPhotoData=data; selectedBackPhotoName=file.name||"back-photo.jpg"; selectedPhotoData=data; selectedPhotoName=selectedBackPhotoName; backPhotoWasCleared=false;
+      cropSelection=null; cropDataForOCR=null; cropSourceImage=null;
       setPhotoPreview("backPhotoPreview",data);
-      document.getElementById("runOcrBtn").disabled=false;
-      setOcrStatus("제품 뒷면 사진이 준비됐습니다. 글자 인식을 실행할 수 있습니다.","ok");
+      document.getElementById("runOcrBtn").disabled=true;
+      document.getElementById("openCropBtn").disabled=false;
+      document.getElementById("runFullOcrBtn").disabled=false;
+      cropSelection=null; cropDataForOCR=null;
+      setOcrStatus("제품 뒷면 사진이 준비됐습니다. 먼저 전성분 영역을 선택하는 것을 권장합니다.","ok");
     }
   } catch(error) { setOcrStatus(error.message,"err"); }
 }
@@ -502,7 +634,9 @@ document.getElementById("clearBackPhotoBtn").addEventListener("click",()=>{
   if(editingProductId) backPhotoWasCleared=true;
   selectedBackPhotoData=null; selectedBackPhotoName=""; selectedPhotoData=null; selectedPhotoName="";
   setPhotoPreview("backPhotoPreview",null); document.getElementById("backCameraPhoto").value=""; document.getElementById("backGalleryPhoto").value="";
-  document.getElementById("runOcrBtn").disabled=true; setOcrStatus("뒷면 사진을 지웠습니다.");
+  document.getElementById("runOcrBtn").disabled=true; document.getElementById("openCropBtn").disabled=true; document.getElementById("runFullOcrBtn").disabled=true;
+  cropSelection=null; cropDataForOCR=null; cropSourceImage=null; document.getElementById("cropEditor").style.display="none";
+  setOcrStatus("뒷면 사진을 지웠습니다.");
 });
 
 function extractIngredientText(text) {
@@ -549,6 +683,19 @@ document.getElementById("addIngredientBtn").addEventListener("click",()=>{
   const inputs=document.querySelectorAll("#ingredientList input"); if(inputs.length) inputs[inputs.length-1].focus();
 });
 
+async function preprocessWholeImage(dataUrl){
+  return new Promise((resolve,reject)=>{
+    const img=new Image(); img.onerror=()=>reject(new Error("사진을 보정하지 못했습니다."));
+    img.onload=()=>{
+      const scale=document.getElementById("upscaleOcr").checked?1.5:1;
+      const c=document.createElement("canvas"); c.width=Math.round(img.width*scale); c.height=Math.round(img.height*scale);
+      const ctx=c.getContext("2d"); ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality="high";
+      if(document.getElementById("enhanceOcr").checked) ctx.filter="grayscale(1) contrast(1.25) brightness(1.04)";
+      ctx.drawImage(img,0,0,c.width,c.height); ctx.filter="none"; resolve(c.toDataURL("image/png"));
+    }; img.src=dataUrl;
+  });
+}
+
 async function runFrontOCR() {
   if(!frontPhotoForOCR || ocrBusy) return;
   if(!window.Tesseract) { setOcrStatus("문자 인식 프로그램을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.","err"); return; }
@@ -559,7 +706,8 @@ async function runFrontOCR() {
     if(!ocrWorker) ocrWorker=await Tesseract.createWorker("kor+eng",1,{logger:message=>{
       if(message.status==="recognizing text") { const pct=Math.round((message.progress||0)*100); setProgress(pct,true); setOcrStatus("앞면 글자 인식 중... "+pct+"%"); }
     }});
-    const result=await ocrWorker.recognize(frontPhotoForOCR);
+    const frontImage=await preprocessWholeImage(frontPhotoForOCR);
+    const result=await ocrWorker.recognize(frontImage);
     const text=(result.data.text||"").trim();
     if(!text) throw new Error("글자를 인식하지 못했습니다. 제품명을 더 가까이 촬영해 주세요.");
     document.getElementById("frontOcrText").value=text;
@@ -569,15 +717,17 @@ async function runFrontOCR() {
 }
 document.getElementById("runFrontOcrBtn").addEventListener("click",runFrontOCR);
 
-async function runOCR() {
+async function runOCR(useFullImage=false) {
   if(!selectedPhotoData || ocrBusy) return;
   if(!window.Tesseract) {
     setOcrStatus("문자 인식 프로그램을 불러오지 못했습니다. 인터넷 연결을 확인하고 페이지를 새로고침해 주세요.","err");
     return;
   }
+  const ocrImage=useFullImage?selectedPhotoData:(cropDataForOCR||null);
+  if(!ocrImage){setOcrStatus("먼저 ‘인식할 부분 선택’에서 전성분 영역을 지정해 주세요. 사진 전체를 인식하려면 ‘사진 전체 인식’을 선택하세요.","err");return;}
   ocrBusy=true;
-  const button=document.getElementById("runOcrBtn");
-  button.disabled=true;
+  const button=document.getElementById(useFullImage?"runFullOcrBtn":"runOcrBtn");
+  button.disabled=true; document.getElementById("openCropBtn").disabled=true;
   setProgress(0,true);
   try {
     setOcrStatus("한국어·영어 문자 인식기를 준비하고 있습니다. 처음에는 언어 데이터 다운로드로 시간이 걸릴 수 있습니다.");
@@ -587,29 +737,34 @@ async function runOCR() {
           if(message.status==="recognizing text") {
             const pct=Math.round((message.progress||0)*100);
             setProgress(pct,true);
-            setOcrStatus("사진의 글자를 인식하고 있습니다. "+pct+"%");
+            setOcrStatus("선택한 영역의 글자를 인식하고 있습니다. "+pct+"%");
           } else if(message.status==="loading language traineddata") {
             setOcrStatus("한국어·영어 인식 데이터를 다운로드하고 있습니다...");
           }
         }
       });
     }
-    const result=await ocrWorker.recognize(selectedPhotoData);
+    const result=await ocrWorker.recognize(ocrImage);
     const raw=(result.data.text||"").trim();
-    if(!raw) throw new Error("글자를 인식하지 못했습니다. 전성분 부분을 더 가까이 촬영해 주세요.");
-    const extracted=extractIngredientText(raw);
+    if(!raw) throw new Error("글자를 인식하지 못했습니다. 더 밝은 곳에서 가까이 촬영하거나 선택 영역을 넓혀 주세요.");
+    const extracted=useFullImage?extractIngredientText(raw):raw;
     document.getElementById("inci").value=extracted;
+    ingredientItems=[]; ingredientEditorActive=false; renderIngredientEditor();
     document.getElementById("sourceType").value="photo_ocr";
-    setOcrStatus("인식이 끝났습니다. 전성분 입력란에 결과를 넣었습니다. 오탈자와 누락을 확인한 뒤 저장해 주세요. 인식 결과 자체는 검증된 성분 정보가 아닙니다. 아래의 항목별 나누기 기능으로 개별 확인할 수 있습니다.","ok");
+    const confidence=Number.isFinite(result.data.confidence)?Math.round(result.data.confidence):null;
+    setOcrStatus((useFullImage?"사진 전체 인식":"선택 영역 인식")+"이 끝났습니다."+(confidence!==null?" OCR 내부 신뢰도 참고값: "+confidence+"/100.":"")+" 실제 전성분과 대조하고 오탈자·누락을 수정해 주세요. 이 수치는 성분의 정확성 검증값이 아닙니다.","ok");
     setProgress(100,true);
   } catch(error) {
     setOcrStatus("인식 중 오류가 발생했습니다: "+error.message,"err");
   } finally {
     ocrBusy=false;
-    button.disabled=!selectedPhotoData;
+    button.disabled=useFullImage?!selectedPhotoData:!cropDataForOCR;
+    document.getElementById("openCropBtn").disabled=!selectedPhotoData;
   }
 }
-document.getElementById("runOcrBtn").addEventListener("click",runOCR);
+document.getElementById("runOcrBtn").addEventListener("click",()=>runOCR(false));
+document.getElementById("runFullOcrBtn").addEventListener("click",()=>runOCR(true));
+
 document.getElementById("inci").addEventListener("input",()=>{
   if(ingredientEditorActive) { ingredientEditorActive=false; ingredientItems=[]; renderIngredientEditor(); }
 });
