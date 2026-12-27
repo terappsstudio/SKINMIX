@@ -39,12 +39,17 @@ textarea{min-height:120px;resize:vertical}.grid{display:grid;grid-template-colum
 .crop-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .crop-editor{display:none;border:1px solid #cbd5e1;border-radius:12px;padding:10px;margin-top:12px;background:#f8fafc}
 .crop-canvas-wrap{position:relative;width:100%;overflow:hidden;background:#111827;border-radius:8px;touch-action:none}
-#cropCanvas{display:block;width:100%;height:auto;max-height:55vh;object-fit:contain;touch-action:none;cursor:crosshair}
+#cropCanvas{display:block;width:100%;height:auto;max-height:none;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+.crop-canvas-wrap{max-height:68vh;overflow:auto;overscroll-behavior:contain}
 .crop-tip{font-size:12px;color:#475569;line-height:1.5;margin:8px 0}
 .ocr-options{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .ocr-options label{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:500}
 .ocr-options input{width:auto}
 .crop-selected{font-size:12px;color:#176b57;font-weight:650;margin-top:7px}
+.crop-tip strong{color:#176b57}
+#cropCanvas{touch-action:none}
+.front-ocr-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.front-ocr-note{font-size:12px;color:#64748b;margin-top:6px}
 button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:600px){.grid{grid-template-columns:1fr}.top{padding:20px}.photo-actions{grid-template-columns:1fr}}
 </style>
@@ -59,7 +64,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 <main>
   <div class="notice">
     <strong>2.0 개발용 기본판</strong><br>
-    사진에서 전성분 문자를 인식해 입력란에 채우는 기능을 추가했습니다. OCR 인식 결과는 자동 검증된 성분이 아니므로 저장 전에 반드시 확인해 주세요.
+    앞면 사진에서는 브랜드·제품명·용량을 분류하고, 뒷면 사진에서는 선택한 영역의 전성분 문자를 인식합니다. OCR 결과는 자동 검증된 정보가 아니므로 저장 전에 확인해 주세요.
     기존 SKINMIX 데이터베이스는 삭제하지 않고 별도 이름으로 보존합니다.
   </div>
   <nav>
@@ -98,11 +103,14 @@ button:disabled{opacity:.55;cursor:not-allowed}
           </div>
           <img id="frontPhotoPreview" class="photo-preview" alt="제품 앞면 사진 미리보기">
           <div class="actions">
+            <button class="btn secondary" id="openFrontCropBtn" type="button" disabled>앞면 문자 영역 선택</button>
             <button class="btn secondary" id="runFrontOcrBtn" type="button" disabled>앞면 글자 인식</button>
             <button class="btn secondary" id="clearFrontPhotoBtn" type="button">앞면 사진 지우기</button>
           </div>
           <label for="frontOcrText">앞면 인식 결과</label>
-          <textarea id="frontOcrText" style="min-height:75px" placeholder="앞면에서 인식한 브랜드·제품명 등의 글자가 표시됩니다. 확인 후 브랜드와 제품명 칸에 직접 반영해 주세요."></textarea>
+          <textarea id="frontOcrText" style="min-height:75px" placeholder="앞면에서 인식한 브랜드·제품명·용량이 표시됩니다."></textarea>
+          <div class="front-ocr-actions"><button class="btn secondary" id="applyFrontOcrBtn" type="button" disabled>인식 결과를 제품 정보에 반영</button></div>
+          <div class="front-ocr-note" id="frontOcrParseStatus" aria-live="polite">사진 인식 후 브랜드·제품명·용량을 자동 분류합니다. 분류가 불확실한 항목은 비워 둡니다.</div>
         </div>
         <div class="photo-slot">
           <div class="photo-slot-title">제품 뒷면·전성분 사진</div>
@@ -118,8 +126,8 @@ button:disabled{opacity:.55;cursor:not-allowed}
             <button class="btn secondary" id="clearBackPhotoBtn" type="button">뒷면 사진 지우기</button>
           </div>
           <div class="crop-editor" id="cropEditor">
-            <strong>전성분 영역 선택</strong>
-            <p class="crop-tip">사진에서 전성분 글자가 시작되는 곳부터 끝나는 곳까지 손가락이나 마우스로 드래그해 사각형을 그려 주세요. 사용법·주의사항은 선택하지 않는 것이 좋아요.</p>
+            <strong id="cropEditorTitle">문자 인식 영역 선택</strong>
+            <p class="crop-tip">사진을 한 번 드래그해 영역을 만들고, <strong>네 모서리를 대각선으로 드래그해 크기를 조절</strong>하세요. 선택 영역 안쪽을 드래그하면 위치가 이동합니다. 사진 바깥쪽에서 다시 드래그하면 새 영역을 만들 수 있습니다.</p>
             <div class="crop-canvas-wrap"><canvas id="cropCanvas"></canvas></div>
             <div class="crop-selected" id="cropSelectionStatus">선택 영역이 없습니다.</div>
             <div class="crop-tools">
@@ -225,7 +233,10 @@ let ocrBusy = false;
 let cropSelection = null;
 let cropSourceImage = null;
 let cropPointerStart = null;
+let cropDragState = null;
 let cropDataForOCR = null;
+let frontCropDataForOCR = null;
+let cropTargetSide = "back";
 let editingProductId = null;
 let editingSourceId = null;
 let photoWasCleared = false;
@@ -404,7 +415,11 @@ async function editProduct(id) {
   selectedPhotoData=backData; selectedPhotoName=product.backPhotoName||product.photoName||"";
   frontPhotoForOCR=frontData;
   document.getElementById("frontOcrText").value=product.frontOcrText||"";
+  document.getElementById("applyFrontOcrBtn").disabled=!product.frontOcrText;
+  frontCropDataForOCR=null;
+  document.getElementById("frontOcrParseStatus").textContent="저장된 앞면 인식 결과입니다. 필요하면 제품 정보에 다시 반영할 수 있습니다.";
   document.getElementById("runFrontOcrBtn").disabled=!frontData;
+  document.getElementById("openFrontCropBtn").disabled=!frontData;
   frontPhotoWasCleared=false; backPhotoWasCleared=false;
   setPhotoPreview("frontPhotoPreview",frontData);
   setPhotoPreview("backPhotoPreview",backData);
@@ -461,22 +476,23 @@ function setPhotoPreview(id,data) {
   if(data) { preview.src=data; preview.style.display="block"; }
   else { preview.removeAttribute("src"); preview.style.display="none"; }
 }
-function drawCropCanvas() {
-  if(!selectedBackPhotoData) return;
+function drawCropCanvas(sourceData=selectedBackPhotoData) {
+  if(!sourceData) return;
   const canvas=document.getElementById("cropCanvas");
   const ctx=canvas.getContext("2d");
   const img=new Image();
   img.onload=()=>{
     cropSourceImage=img;
-    const maxWidth=1100;
+    // 표시용 캔버스는 원본 비율을 유지하고, 화면에서만 축소 표시합니다.
+    const maxWidth=1600;
     const scale=Math.min(1,maxWidth/img.width);
-    canvas.width=Math.round(img.width*scale);
-    canvas.height=Math.round(img.height*scale);
+    canvas.width=Math.max(1,Math.round(img.width*scale));
+    canvas.height=Math.max(1,Math.round(img.height*scale));
     ctx.clearRect(0,0,canvas.width,canvas.height);
     ctx.drawImage(img,0,0,canvas.width,canvas.height);
     drawCropSelection();
   };
-  img.src=selectedBackPhotoData;
+  img.src=sourceData;
 }
 function drawCropSelection() {
   const canvas=document.getElementById("cropCanvas");
@@ -487,25 +503,52 @@ function drawCropSelection() {
   if(cropSelection){
     const {x,y,w,h}=cropSelection;
     ctx.save();
-    ctx.fillStyle="rgba(15,23,42,.48)";
+    ctx.fillStyle="rgba(15,23,42,.52)";
     ctx.fillRect(0,0,canvas.width,y);
     ctx.fillRect(0,y+h,canvas.width,canvas.height-(y+h));
     ctx.fillRect(0,y,x,h);
     ctx.fillRect(x+w,y,canvas.width-(x+w),h);
-    ctx.strokeStyle="#16a085"; ctx.lineWidth=Math.max(3,canvas.width/350); ctx.setLineDash([8,5]);
-    ctx.strokeRect(x,y,w,h); ctx.restore();
-    document.getElementById("cropSelectionStatus").textContent="선택 영역: 사진의 일부만 OCR에 사용합니다.";
+    ctx.strokeStyle="#16a085"; ctx.lineWidth=Math.max(3,canvas.width/450); ctx.setLineDash([]);
+    ctx.strokeRect(x,y,w,h);
+    // 네 모서리는 대각선 드래그 리사이즈 핸들입니다.
+    const handle=Math.max(11,Math.min(18,canvas.width/55));
+    ctx.fillStyle="#ffffff"; ctx.strokeStyle="#087f68"; ctx.lineWidth=2;
+    [[x,y],[x+w,y],[x,y+h],[x+w,y+h]].forEach(([hx,hy])=>{
+      ctx.beginPath(); ctx.arc(hx,hy,handle/2,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    });
+    ctx.restore();
+    document.getElementById("cropSelectionStatus").textContent="선택 영역: 모서리 드래그=크기 조절 · 안쪽 드래그=이동";
     document.getElementById("useCropBtn").disabled=w<12 || h<12;
   } else {
-    document.getElementById("cropSelectionStatus").textContent="선택 영역이 없습니다. 전성분 부분을 드래그해 주세요.";
+    document.getElementById("cropSelectionStatus").textContent="선택 영역이 없습니다. 사진 위에서 드래그해 영역을 만드세요.";
     document.getElementById("useCropBtn").disabled=true;
   }
 }
 function cropCanvasPoint(event){
   const canvas=document.getElementById("cropCanvas");
   const rect=canvas.getBoundingClientRect();
-  return {x:(event.clientX-rect.left)*(canvas.width/rect.width),y:(event.clientY-rect.top)*(canvas.height/rect.height)};
+  const x=(event.clientX-rect.left)*(canvas.width/rect.width);
+  const y=(event.clientY-rect.top)*(canvas.height/rect.height);
+  return {x:Math.max(0,Math.min(canvas.width,x)),y:Math.max(0,Math.min(canvas.height,y))};
 }
+function cropHandleAt(pt){
+  if(!cropSelection) return null;
+  const {x,y,w,h}=cropSelection;
+  const radius=Math.max(18,document.getElementById("cropCanvas").width/45);
+  const handles=[
+    {key:"nw",x,y,ax:x+w,ay:y+h}, {key:"ne",x:x+w,y,ax:x,ay:y+h},
+    {key:"sw",x,y:y+h,ax:x+w,ay:y}, {key:"se",x:x+w,y:y+h,ax:x,ay:y}
+  ];
+  for(const handle of handles){ if(Math.hypot(pt.x-handle.x,pt.y-handle.y)<=radius) return handle; }
+  return null;
+}
+function clampCropRect(rect){
+  const W=document.getElementById("cropCanvas").width, H=document.getElementById("cropCanvas").height;
+  let x=Math.max(0,Math.min(W-1,rect.x)), y=Math.max(0,Math.min(H-1,rect.y));
+  let w=Math.max(1,Math.min(W-x,rect.w)), h=Math.max(1,Math.min(H-y,rect.h));
+  return {x,y,w,h};
+}
+
 function makeCropData(){
   if(!cropSelection || !cropSourceImage) return null;
   const canvas=document.getElementById("cropCanvas");
@@ -516,53 +559,90 @@ function makeCropData(){
   const w=Math.min(cropSourceImage.width-x,Math.round(cropSelection.w*sx));
   const h=Math.min(cropSourceImage.height-y,Math.round(cropSelection.h*sy));
   if(w<10 || h<10) return null;
-  const scale=document.getElementById("upscaleOcr").checked?2:1;
-  const out=document.createElement("canvas"); out.width=Math.round(w*scale); out.height=Math.round(h*scale);
-  const ctx=out.getContext("2d");
+  const scale=document.getElementById("upscaleOcr").checked?3:1;
+  const out=document.createElement("canvas"); out.width=Math.max(1,Math.round(w*scale)); out.height=Math.max(1,Math.round(h*scale));
+  const ctx=out.getContext("2d",{willReadFrequently:true});
   ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality="high";
-  if(document.getElementById("enhanceOcr").checked) ctx.filter="grayscale(1) contrast(1.35) brightness(1.04)";
+  if(document.getElementById("enhanceOcr").checked) ctx.filter="grayscale(1) contrast(1.55) brightness(1.06)";
   ctx.drawImage(cropSourceImage,x,y,w,h,0,0,out.width,out.height);
   ctx.filter="none";
   return out.toDataURL("image/png");
 }
-document.getElementById("openCropBtn").addEventListener("click",()=>{
-  if(!selectedBackPhotoData) return;
+function openCropFor(side){
+  const source=side==="front"?frontPhotoForOCR:selectedBackPhotoData;
+  if(!source) return;
+  cropTargetSide=side;
+  document.getElementById("cropEditorTitle").textContent=side==="front"?"제품 앞면 문자 영역 선택":"전성분 영역 선택";
   document.getElementById("cropEditor").style.display="block";
-  cropSelection=null; cropDataForOCR=null; drawCropCanvas();
-});
+  cropSelection=null; cropDataForOCR=null; cropDragState=null;
+  drawCropCanvas(source);
+}
+document.getElementById("openCropBtn").addEventListener("click",()=>openCropFor("back"));
+document.getElementById("openFrontCropBtn").addEventListener("click",()=>openCropFor("front"));
 document.getElementById("closeCropBtn").addEventListener("click",()=>{document.getElementById("cropEditor").style.display="none";});
-document.getElementById("resetCropBtn").addEventListener("click",()=>{cropSelection=null; cropDataForOCR=null; drawCropSelection();});
+document.getElementById("resetCropBtn").addEventListener("click",()=>{cropSelection=null; cropDragState=null; if(cropTargetSide==="front") frontCropDataForOCR=null; else cropDataForOCR=null; drawCropSelection();});
 document.getElementById("useCropBtn").addEventListener("click",()=>{
-  cropDataForOCR=makeCropData();
-  if(!cropDataForOCR){setOcrStatus("선택 영역을 다시 지정해 주세요.","err");return;}
+  const selectedCrop=makeCropData();
+  if(!selectedCrop){setOcrStatus("선택 영역을 다시 지정해 주세요.","err");return;}
+  if(cropTargetSide==="front"){
+    frontCropDataForOCR=selectedCrop;
+    document.getElementById("runFrontOcrBtn").disabled=false;
+    setOcrStatus("앞면 문자 영역을 선택했습니다. 선택한 부분만 인식합니다.","ok");
+  } else {
+    cropDataForOCR=selectedCrop;
+    document.getElementById("runOcrBtn").disabled=false;
+    setOcrStatus("전성분 영역을 선택했습니다. 선택한 부분만 인식합니다.","ok");
+  }
   document.getElementById("cropEditor").style.display="none";
-  document.getElementById("runOcrBtn").disabled=false;
-  setOcrStatus("전성분 영역을 선택했습니다. 이제 선택한 부분만 인식합니다.","ok");
 });
 const cropCanvasEl=document.getElementById("cropCanvas");
 cropCanvasEl.addEventListener("pointerdown",e=>{
-  if(!cropSourceImage) return;
-  cropCanvasEl.setPointerCapture(e.pointerId);
-  const pt=cropCanvasPoint(e); cropPointerStart=pt; cropSelection={x:pt.x,y:pt.y,w:0,h:0}; drawCropSelection();
-});
-cropCanvasEl.addEventListener("pointermove",e=>{
-  if(!cropPointerStart) return;
+  if(!cropSourceImage || ocrBusy) return;
+  e.preventDefault();
+  try { cropCanvasEl.setPointerCapture(e.pointerId); } catch(_) {}
   const pt=cropCanvasPoint(e);
-  cropSelection={x:Math.min(cropPointerStart.x,pt.x),y:Math.min(cropPointerStart.y,pt.y),w:Math.abs(pt.x-cropPointerStart.x),h:Math.abs(pt.y-cropPointerStart.y)};
+  const handle=cropHandleAt(pt);
+  if(handle){
+    cropDragState={mode:"resize",corner:handle.key,anchor:{x:handle.ax,y:handle.ay},start:pt,original:{...cropSelection}};
+  } else if(cropSelection && pt.x>=cropSelection.x && pt.x<=cropSelection.x+cropSelection.w && pt.y>=cropSelection.y && pt.y<=cropSelection.y+cropSelection.h){
+    cropDragState={mode:"move",start:pt,original:{...cropSelection}};
+  } else {
+    cropDragState={mode:"draw",start:pt,original:null};
+    cropSelection={x:pt.x,y:pt.y,w:1,h:1};
+  }
   drawCropSelection();
 });
-function finishCropPointer(){cropPointerStart=null;}
+cropCanvasEl.addEventListener("pointermove",e=>{
+  if(!cropDragState) return;
+  e.preventDefault();
+  const pt=cropCanvasPoint(e), state=cropDragState;
+  if(state.mode==="draw"){
+    cropSelection={x:Math.min(state.start.x,pt.x),y:Math.min(state.start.y,pt.y),w:Math.abs(pt.x-state.start.x),h:Math.abs(pt.y-state.start.y)};
+  } else if(state.mode==="move"){
+    const dx=pt.x-state.start.x, dy=pt.y-state.start.y, r=state.original;
+    cropSelection=clampCropRect({...r,x:r.x+dx,y:r.y+dy});
+  } else if(state.mode==="resize"){
+    const ax=state.anchor.x, ay=state.anchor.y;
+    cropSelection=clampCropRect({x:Math.min(ax,pt.x),y:Math.min(ay,pt.y),w:Math.abs(pt.x-ax),h:Math.abs(pt.y-ay)});
+  }
+  drawCropSelection();
+});
+function finishCropPointer(){ if(cropDragState){ cropDragState=null; drawCropSelection(); } }
 cropCanvasEl.addEventListener("pointerup",finishCropPointer);
 cropCanvasEl.addEventListener("pointercancel",finishCropPointer);
+cropCanvasEl.addEventListener("lostpointercapture",finishCropPointer);
 
 function resetPhoto() {
   selectedPhotoData=null; selectedPhotoName="";
   selectedFrontPhotoData=null; selectedFrontPhotoName=""; frontPhotoForOCR=null;
   selectedBackPhotoData=null; selectedBackPhotoName="";
-  cropSelection=null; cropDataForOCR=null; cropSourceImage=null;
+  cropSelection=null; cropDragState=null; cropDataForOCR=null; frontCropDataForOCR=null; cropSourceImage=null;
   document.getElementById("cropEditor").style.display="none";
   document.getElementById("frontOcrText").value="";
+  document.getElementById("applyFrontOcrBtn").disabled=true;
+  document.getElementById("frontOcrParseStatus").textContent="사진 인식 후 브랜드·제품명·용량을 분류합니다.";
   document.getElementById("runFrontOcrBtn").disabled=true;
+  document.getElementById("openFrontCropBtn").disabled=true;
   setPhotoPreview("frontPhotoPreview",null); setPhotoPreview("backPhotoPreview",null);
   ["frontCameraPhoto","frontGalleryPhoto","backCameraPhoto","backGalleryPhoto"].forEach(id=>document.getElementById(id).value="");
   document.getElementById("runOcrBtn").disabled=true;
@@ -580,14 +660,15 @@ function compressImage(file) {
       const img=new Image();
       img.onerror=()=>reject(new Error("이미지를 열 수 없습니다."));
       img.onload=()=>{
-        const maxSide=1800;
+        // 작은 전성분 글자의 획이 뭉개지지 않도록 원본 해상도를 더 보존합니다.
+        const maxSide=2600;
         const scale=Math.min(1,maxSide/Math.max(img.width,img.height));
         const canvas=document.createElement("canvas");
         canvas.width=Math.round(img.width*scale);
         canvas.height=Math.round(img.height*scale);
         const ctx=canvas.getContext("2d");
         ctx.drawImage(img,0,0,canvas.width,canvas.height);
-        resolve(canvas.toDataURL("image/jpeg",0.82));
+        resolve(canvas.toDataURL("image/jpeg",0.94));
       };
       img.src=reader.result;
     };
@@ -602,13 +683,14 @@ async function handlePhoto(file,side) {
     setOcrStatus("사진을 준비하고 있습니다...");
     const data=await compressImage(file);
     if(side==="front") {
-      selectedFrontPhotoData=data; selectedFrontPhotoName=file.name||"front-photo.jpg"; frontPhotoForOCR=data; frontPhotoWasCleared=false;
+      selectedFrontPhotoData=data; selectedFrontPhotoName=file.name||"front-photo.jpg"; frontPhotoForOCR=data; frontCropDataForOCR=null; frontPhotoWasCleared=false;
       setPhotoPreview("frontPhotoPreview",data);
       document.getElementById("runFrontOcrBtn").disabled=false;
-      setOcrStatus("제품 앞면 사진이 준비됐습니다.","ok");
+      document.getElementById("openFrontCropBtn").disabled=false;
+      setOcrStatus("제품 앞면 사진이 준비됐습니다. 글자 영역을 지정하거나 사진 전체를 인식할 수 있습니다.","ok");
     } else {
       selectedBackPhotoData=data; selectedBackPhotoName=file.name||"back-photo.jpg"; selectedPhotoData=data; selectedPhotoName=selectedBackPhotoName; backPhotoWasCleared=false;
-      cropSelection=null; cropDataForOCR=null; cropSourceImage=null;
+      cropSelection=null; cropDataForOCR=null; cropSourceImage=null; cropTargetSide="back";
       setPhotoPreview("backPhotoPreview",data);
       document.getElementById("runOcrBtn").disabled=true;
       document.getElementById("openCropBtn").disabled=false;
@@ -625,7 +707,8 @@ document.getElementById("backGalleryPhoto").addEventListener("change",e=>handleP
 document.getElementById("clearFrontPhotoBtn").addEventListener("click",()=>{
   if(ocrBusy) return;
   if(editingProductId) frontPhotoWasCleared=true;
-  selectedFrontPhotoData=null; selectedFrontPhotoName=""; frontPhotoForOCR=null; setPhotoPreview("frontPhotoPreview",null);
+  selectedFrontPhotoData=null; selectedFrontPhotoName=""; frontPhotoForOCR=null; frontCropDataForOCR=null; setPhotoPreview("frontPhotoPreview",null);
+  document.getElementById("openFrontCropBtn").disabled=true;
   document.getElementById("runFrontOcrBtn").disabled=true;
   document.getElementById("frontCameraPhoto").value=""; document.getElementById("frontGalleryPhoto").value="";
 });
@@ -696,6 +779,51 @@ async function preprocessWholeImage(dataUrl){
   });
 }
 
+function parseFrontProductText(rawText){
+  const lines=rawText.split(/\r?\n/).map(v=>v.replace(/[|]/g," ").replace(/\s+/g," ").trim().replace(/^[\s/·|,-]+|[\s/·|,-]+$/g,"")).filter(Boolean);
+  const joined=lines.join(" ");
+  const volumeMatch=joined.match(/\b\d+(?:[.,]\d+)?\s?(?:ml|mL|ML|g|kg|L|oz|fl\.?\s?oz)\b/i);
+  const volume=volumeMatch?volumeMatch[0].replace(/\s+/g," "):"";
+  const brands=["센텔리안24","동국제약","이니스프리","라네즈","설화수","헤라","에스트라","닥터지","닥터자르트","메디힐","토리든","아누아","넘버즈인","구달","마녀공장","에뛰드","더페이스샵","미샤","아이오페","숨37","빌리프","바이오더마","라로슈포제","세라비","키엘","올리브영","COSRX","코스알엑스","ROUND LAB","라운드랩","Torriden","Anua","Dr.G","Innisfree","LANEIGE","Sulwhasoo","HERA","AESTURA","MEDIHEAL","CENTELLIAN24","CeraVe","BIODERMA","La Roche-Posay"];
+  const lower=joined.toLowerCase();
+  const brand=brands.sort((a,b)=>b.length-a.length).find(b=>lower.includes(b.toLowerCase()))||"";
+  const sizeFree=lines.map(line=>line.replace(/\b\d+(?:[.,]\d+)?\s?(?:ml|mL|ML|g|kg|L|oz|fl\.?\s?oz)\b/ig," ").replace(/\s+/g," ").trim()).filter(Boolean);
+  const generic=/^(?:화장품|기능성화장품|주름개선|미백|자외선차단|주름 개선|피부과 테스트|저자극 테스트|dermatologically tested|clinically tested|made in korea|made in korea|www\.|https?:)/i;
+  const candidates=sizeFree.filter(line=>!generic.test(line)&&line.length>=2&&!/^\d+$/.test(line));
+  let productName="";
+  const explicit=rawText.match(/제품명\s*[:：]\s*([^\n]+)/i);
+  if(explicit) productName=explicit[1].trim();
+  else {
+    const productWords=/(크림|cream|세럼|serum|에센스|essence|토너|toner|로션|lotion|앰플|ampoule|선크림|선\s?스크린|sunscreen|폼클렌저|클렌저|cleanser|마스크|mask|패드|pad|mist|미스트|밤|balm)/i;
+    const likely=candidates.filter(line=>productWords.test(line));
+    const pool=(likely.length?likely:candidates).filter(line=>!brand || line.toLowerCase()!==brand.toLowerCase());
+    if(pool.length===1) productName=pool[0];
+    else if(pool.length>1){
+      const scored=pool.map(line=>({line,score:(productWords.test(line)?5:0)+(line.length<=36?2:0)-(line.length>70?5:0)})).sort((a,b)=>b.score-a.score||a.line.length-b.line.length);
+      if(scored[0].score>=5 && (scored.length===1||scored[0].score>scored[1].score)) productName=scored[0].line;
+    }
+  }
+  if(brand && productName.toLowerCase().startsWith(brand.toLowerCase())) productName=productName.slice(brand.length).replace(/^[\s/·|,-]+|[\s/·|,-]+$/g,"").trim();
+  return {brand,productName,volume};
+}
+function applyFrontOcrToFields(force=false){
+  const raw=document.getElementById("frontOcrText").value.trim();
+  if(!raw){document.getElementById("frontOcrParseStatus").textContent="먼저 앞면 글자를 인식해 주세요.";return;}
+  const parsed=parseFrontProductText(raw);
+  const brandEl=document.getElementById("brand"), nameEl=document.getElementById("productName"), variantEl=document.getElementById("variant");
+  const applied=[];
+  if(parsed.brand && (force || !brandEl.value.trim())){brandEl.value=parsed.brand;applied.push("브랜드");}
+  if(parsed.productName && (force || !nameEl.value.trim())){nameEl.value=parsed.productName;applied.push("제품명");}
+  if(parsed.volume && (force || !variantEl.value.trim())){variantEl.value=parsed.volume;applied.push("용량");}
+  const missing=[];
+  if(!parsed.brand) missing.push("브랜드");
+  if(!parsed.productName) missing.push("제품명");
+  if(!parsed.volume) missing.push("용량");
+  document.getElementById("frontOcrParseStatus").textContent=(applied.length?applied.join("·")+" 자동 입력 완료. ":"자동 입력된 항목이 없습니다. ")+(missing.length?"자동 분류가 어려운 항목: "+missing.join("·")+". 직접 확인해 주세요.":"세 항목을 인식했습니다. 실제 포장과 대조해 주세요.");
+}
+document.getElementById("applyFrontOcrBtn").addEventListener("click",()=>applyFrontOcrToFields(true));
+document.getElementById("frontOcrText").addEventListener("input",()=>{document.getElementById("applyFrontOcrBtn").disabled=!document.getElementById("frontOcrText").value.trim();});
+
 async function runFrontOCR() {
   if(!frontPhotoForOCR || ocrBusy) return;
   if(!window.Tesseract) { setOcrStatus("문자 인식 프로그램을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.","err"); return; }
@@ -706,16 +834,41 @@ async function runFrontOCR() {
     if(!ocrWorker) ocrWorker=await Tesseract.createWorker("kor+eng",1,{logger:message=>{
       if(message.status==="recognizing text") { const pct=Math.round((message.progress||0)*100); setProgress(pct,true); setOcrStatus("앞면 글자 인식 중... "+pct+"%"); }
     }});
-    const frontImage=await preprocessWholeImage(frontPhotoForOCR);
+    const frontImage=await preprocessWholeImage(frontCropDataForOCR||frontPhotoForOCR);
     const result=await ocrWorker.recognize(frontImage);
     const text=(result.data.text||"").trim();
     if(!text) throw new Error("글자를 인식하지 못했습니다. 제품명을 더 가까이 촬영해 주세요.");
     document.getElementById("frontOcrText").value=text;
-    setOcrStatus("앞면 글자 인식이 끝났습니다. 브랜드·제품명 칸에 직접 옮긴 뒤 실제 제품과 대조해 주세요.","ok"); setProgress(100,true);
+    document.getElementById("applyFrontOcrBtn").disabled=false;
+    applyFrontOcrToFields(false);
+    setOcrStatus("앞면 글자 인식이 끝났습니다. 분류된 브랜드·제품명·용량을 확인하고 실제 제품과 대조해 주세요.","ok"); setProgress(100,true);
   } catch(error) { setOcrStatus("앞면 인식 오류: "+error.message,"err"); }
   finally { ocrBusy=false; button.disabled=!frontPhotoForOCR; }
 }
 document.getElementById("runFrontOcrBtn").addEventListener("click",runFrontOCR);
+
+async function makeThresholdVariant(dataUrl){
+  return new Promise((resolve,reject)=>{
+    const img=new Image();
+    img.onerror=()=>reject(new Error("보정 이미지를 만들지 못했습니다."));
+    img.onload=()=>{
+      const c=document.createElement("canvas"); c.width=img.width; c.height=img.height;
+      const ctx=c.getContext("2d",{willReadFrequently:true});
+      ctx.drawImage(img,0,0);
+      const frame=ctx.getImageData(0,0,c.width,c.height);
+      const d=frame.data;
+      // 인쇄된 글자와 배경의 명암을 분리하는 보조 이진화 이미지입니다.
+      for(let i=0;i<d.length;i+=4){
+        const lum=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+        const v=lum<178?0:255;
+        d[i]=d[i+1]=d[i+2]=v; d[i+3]=255;
+      }
+      ctx.putImageData(frame,0,0);
+      resolve(c.toDataURL("image/png"));
+    };
+    img.src=dataUrl;
+  });
+}
 
 async function runOCR(useFullImage=false) {
   if(!selectedPhotoData || ocrBusy) return;
@@ -744,9 +897,19 @@ async function runOCR(useFullImage=false) {
         }
       });
     }
-    const result=await ocrWorker.recognize(ocrImage);
-    const raw=(result.data.text||"").trim();
-    if(!raw) throw new Error("글자를 인식하지 못했습니다. 더 밝은 곳에서 가까이 촬영하거나 선택 영역을 넓혀 주세요.");
+    // 전성분은 한 덩어리의 작은 글씨인 경우가 많아 문단 단위(PSM 6)로 읽습니다.
+    try { await ocrWorker.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1"}); } catch(_) {}
+    let result=await ocrWorker.recognize(ocrImage);
+    let raw=(result.data.text||"").trim();
+    // 첫 결과가 비어 있거나 신뢰도가 낮으면 흑백 이진화 이미지로 한 번 더 시도합니다.
+    const firstConfidence=Number.isFinite(result.data.confidence)?result.data.confidence:0;
+    if(!raw || firstConfidence<55){
+      const thresholdImage=await makeThresholdVariant(ocrImage);
+      const second=await ocrWorker.recognize(thresholdImage);
+      const secondText=(second.data.text||"").trim();
+      const secondConfidence=Number.isFinite(second.data.confidence)?second.data.confidence:0;
+      if(secondText && (!raw || secondConfidence>firstConfidence)){ result=second; raw=secondText; }
+    }
     const extracted=useFullImage?extractIngredientText(raw):raw;
     document.getElementById("inci").value=extracted;
     ingredientItems=[]; ingredientEditorActive=false; renderIngredientEditor();
