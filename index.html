@@ -37,10 +37,10 @@ textarea{min-height:120px;resize:vertical}.grid{display:grid;grid-template-colum
 #ocrProgressBar{height:100%;width:0;background:#176b57;transition:width .2s}
 .ocr-help{background:#eef5ff;border-radius:9px;padding:11px;margin-top:10px}
 .crop-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.crop-editor{display:none;border:1px solid #cbd5e1;border-radius:12px;padding:10px;margin-top:12px;background:#f8fafc}
+.crop-editor{display:none;border:1px solid #cbd5e1;border-radius:12px;padding:10px;margin-top:12px;background:#f8fafc;scroll-margin-top:14px}
 .crop-canvas-wrap{position:relative;width:100%;overflow:hidden;background:#111827;border-radius:8px;touch-action:none}
 #cropCanvas{display:block;width:100%;height:auto;max-height:none;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
-.crop-canvas-wrap{max-height:68vh;overflow:auto;overscroll-behavior:contain}
+.crop-canvas-wrap{max-height:60vh;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .crop-tip{font-size:12px;color:#475569;line-height:1.5;margin:8px 0}
 .ocr-options{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .ocr-options label{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:500}
@@ -51,7 +51,7 @@ textarea{min-height:120px;resize:vertical}.grid{display:grid;grid-template-colum
 .front-ocr-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .front-ocr-note{font-size:12px;color:#64748b;margin-top:6px}
 button:disabled{opacity:.55;cursor:not-allowed}
-@media(max-width:600px){.grid{grid-template-columns:1fr}.top{padding:20px}.photo-actions{grid-template-columns:1fr}}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.top{padding:20px}.photo-actions{grid-template-columns:1fr}.crop-editor{padding:9px}.crop-tools{position:sticky;bottom:0;background:#f8fafc;padding:9px 0 2px;z-index:2}.crop-tools .btn{flex:1;min-width:105px}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 </head>
@@ -511,8 +511,12 @@ function drawCropSelection() {
     ctx.strokeStyle="#16a085"; ctx.lineWidth=Math.max(3,canvas.width/450); ctx.setLineDash([]);
     ctx.strokeRect(x,y,w,h);
     // 네 모서리는 대각선 드래그 리사이즈 핸들입니다.
-    const handle=Math.max(11,Math.min(18,canvas.width/55));
-    ctx.fillStyle="#ffffff"; ctx.strokeStyle="#087f68"; ctx.lineWidth=2;
+    // 캔버스 원본 픽셀 크기가 아니라 실제 화면 표시 크기를 기준으로
+    // 손가락으로 알아보고 누를 수 있는 크기(약 26 CSS px)로 그립니다.
+    const displayRect=canvas.getBoundingClientRect();
+    const canvasPerCssPixel=displayRect.width ? canvas.width/displayRect.width : 1;
+    const handle=26*canvasPerCssPixel;
+    ctx.fillStyle="#ffffff"; ctx.strokeStyle="#087f68"; ctx.lineWidth=Math.max(2,2.5*canvasPerCssPixel);
     [[x,y],[x+w,y],[x,y+h],[x+w,y+h]].forEach(([hx,hy])=>{
       ctx.beginPath(); ctx.arc(hx,hy,handle/2,0,Math.PI*2); ctx.fill(); ctx.stroke();
     });
@@ -534,7 +538,11 @@ function cropCanvasPoint(event){
 function cropHandleAt(pt){
   if(!cropSelection) return null;
   const {x,y,w,h}=cropSelection;
-  const radius=Math.max(18,document.getElementById("cropCanvas").width/45);
+  // 화면에서 약 28px 반경으로 터치 판정합니다. 작은 휴대폰에서도
+  // 손가락이 모서리 핸들을 정확히 잡을 수 있도록 내부 캔버스 좌표로 환산합니다.
+  const canvas=document.getElementById("cropCanvas");
+  const rect=canvas.getBoundingClientRect();
+  const radius=rect.width ? 28*canvas.width/rect.width : 28;
   const handles=[
     {key:"nw",x,y,ax:x+w,ay:y+h}, {key:"ne",x:x+w,y,ax:x,ay:y+h},
     {key:"sw",x,y:y+h,ax:x+w,ay:y}, {key:"se",x:x+w,y:y+h,ax:x,ay:y}
@@ -572,10 +580,18 @@ function openCropFor(side){
   const source=side==="front"?frontPhotoForOCR:selectedBackPhotoData;
   if(!source) return;
   cropTargetSide=side;
+  const editor=document.getElementById("cropEditor");
+  const targetButton=document.getElementById(side==="front"?"openFrontCropBtn":"openCropBtn");
+  const targetSlot=targetButton.closest(".photo-slot");
+  const actionRow=targetButton.closest(".actions");
+  // 선택 편집창을 현재 선택한 사진 카드 바로 아래로 이동합니다.
+  // 앞면 선택창이 뒷면 사진 영역 아래에 나타나던 모바일 배치 문제를 방지합니다.
+  if(targetSlot && actionRow) targetSlot.insertBefore(editor,actionRow.nextSibling);
   document.getElementById("cropEditorTitle").textContent=side==="front"?"제품 앞면 문자 영역 선택":"전성분 영역 선택";
-  document.getElementById("cropEditor").style.display="block";
+  editor.style.display="block";
   cropSelection=null; cropDataForOCR=null; cropDragState=null;
   drawCropCanvas(source);
+  requestAnimationFrame(()=>editor.scrollIntoView({behavior:"smooth",block:"start"}));
 }
 document.getElementById("openCropBtn").addEventListener("click",()=>openCropFor("back"));
 document.getElementById("openFrontCropBtn").addEventListener("click",()=>openCropFor("front"));
