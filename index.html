@@ -104,7 +104,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
           <img id="frontPhotoPreview" class="photo-preview" alt="제품 앞면 사진 미리보기">
           <div class="actions">
             <button class="btn secondary" id="openFrontCropBtn" type="button" disabled>앞면 문자 영역 선택</button>
-            <button class="btn secondary" id="runFrontOcrBtn" type="button" disabled>앞면 글자 인식</button>
+            <button class="btn secondary" id="runFrontOcrBtn" type="button" disabled>선택 영역 글자 인식</button>
             <button class="btn secondary" id="clearFrontPhotoBtn" type="button">앞면 사진 지우기</button>
           </div>
           <label for="frontOcrText">앞면 인식 결과</label>
@@ -418,7 +418,7 @@ async function editProduct(id) {
   document.getElementById("applyFrontOcrBtn").disabled=!product.frontOcrText;
   frontCropDataForOCR=null;
   document.getElementById("frontOcrParseStatus").textContent="저장된 앞면 인식 결과입니다. 필요하면 제품 정보에 다시 반영할 수 있습니다.";
-  document.getElementById("runFrontOcrBtn").disabled=!frontData;
+  document.getElementById("runFrontOcrBtn").disabled=true;
   document.getElementById("openFrontCropBtn").disabled=!frontData;
   frontPhotoWasCleared=false; backPhotoWasCleared=false;
   setPhotoPreview("frontPhotoPreview",frontData);
@@ -587,6 +587,8 @@ function openCropFor(side){
   // 선택 편집창을 현재 선택한 사진 카드 바로 아래로 이동합니다.
   // 앞면 선택창이 뒷면 사진 영역 아래에 나타나던 모바일 배치 문제를 방지합니다.
   if(targetSlot && actionRow) targetSlot.insertBefore(editor,actionRow.nextSibling);
+  if(side==="front"){ frontCropDataForOCR=null; document.getElementById("runFrontOcrBtn").disabled=true; }
+  else { cropDataForOCR=null; document.getElementById("runOcrBtn").disabled=true; }
   document.getElementById("cropEditorTitle").textContent=side==="front"?"제품 앞면 문자 영역 선택":"전성분 영역 선택";
   editor.style.display="block";
   cropSelection=null; cropDataForOCR=null; cropDragState=null;
@@ -596,7 +598,7 @@ function openCropFor(side){
 document.getElementById("openCropBtn").addEventListener("click",()=>openCropFor("back"));
 document.getElementById("openFrontCropBtn").addEventListener("click",()=>openCropFor("front"));
 document.getElementById("closeCropBtn").addEventListener("click",()=>{document.getElementById("cropEditor").style.display="none";});
-document.getElementById("resetCropBtn").addEventListener("click",()=>{cropSelection=null; cropDragState=null; if(cropTargetSide==="front") frontCropDataForOCR=null; else cropDataForOCR=null; drawCropSelection();});
+document.getElementById("resetCropBtn").addEventListener("click",()=>{cropSelection=null; cropDragState=null; if(cropTargetSide==="front"){frontCropDataForOCR=null;document.getElementById("runFrontOcrBtn").disabled=true;} else {cropDataForOCR=null;document.getElementById("runOcrBtn").disabled=true;} drawCropSelection();});
 document.getElementById("useCropBtn").addEventListener("click",()=>{
   const selectedCrop=makeCropData();
   if(!selectedCrop){setOcrStatus("선택 영역을 다시 지정해 주세요.","err");return;}
@@ -701,9 +703,9 @@ async function handlePhoto(file,side) {
     if(side==="front") {
       selectedFrontPhotoData=data; selectedFrontPhotoName=file.name||"front-photo.jpg"; frontPhotoForOCR=data; frontCropDataForOCR=null; frontPhotoWasCleared=false;
       setPhotoPreview("frontPhotoPreview",data);
-      document.getElementById("runFrontOcrBtn").disabled=false;
+      document.getElementById("runFrontOcrBtn").disabled=true;
       document.getElementById("openFrontCropBtn").disabled=false;
-      setOcrStatus("제품 앞면 사진이 준비됐습니다. 글자 영역을 지정하거나 사진 전체를 인식할 수 있습니다.","ok");
+      setOcrStatus("제품 앞면 사진이 준비됐습니다. 먼저 인식할 글자 영역을 선택하고 ‘이 영역 사용’을 눌러 주세요.","ok");
     } else {
       selectedBackPhotoData=data; selectedBackPhotoName=file.name||"back-photo.jpg"; selectedPhotoData=data; selectedPhotoName=selectedBackPhotoName; backPhotoWasCleared=false;
       cropSelection=null; cropDataForOCR=null; cropSourceImage=null; cropTargetSide="back";
@@ -841,7 +843,8 @@ document.getElementById("applyFrontOcrBtn").addEventListener("click",()=>applyFr
 document.getElementById("frontOcrText").addEventListener("input",()=>{document.getElementById("applyFrontOcrBtn").disabled=!document.getElementById("frontOcrText").value.trim();});
 
 async function runFrontOCR() {
-  if(!frontPhotoForOCR || ocrBusy) return;
+  if(ocrBusy) return;
+  if(!frontCropDataForOCR){setOcrStatus("먼저 앞면 사진에서 인식할 영역을 선택하고 ‘이 영역 사용’을 눌러 주세요.","err");return;}
   if(!window.Tesseract) { setOcrStatus("문자 인식 프로그램을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.","err"); return; }
   ocrBusy=true;
   const button=document.getElementById("runFrontOcrBtn"); button.disabled=true; setProgress(0,true);
@@ -850,7 +853,7 @@ async function runFrontOCR() {
     if(!ocrWorker) ocrWorker=await Tesseract.createWorker("kor+eng",1,{logger:message=>{
       if(message.status==="recognizing text") { const pct=Math.round((message.progress||0)*100); setProgress(pct,true); setOcrStatus("앞면 글자 인식 중... "+pct+"%"); }
     }});
-    const frontImage=await preprocessWholeImage(frontCropDataForOCR||frontPhotoForOCR);
+    const frontImage=await preprocessWholeImage(frontCropDataForOCR);
     const result=await ocrWorker.recognize(frontImage);
     const text=(result.data.text||"").trim();
     if(!text) throw new Error("글자를 인식하지 못했습니다. 제품명을 더 가까이 촬영해 주세요.");
@@ -859,7 +862,7 @@ async function runFrontOCR() {
     applyFrontOcrToFields(false);
     setOcrStatus("앞면 글자 인식이 끝났습니다. 분류된 브랜드·제품명·용량을 확인하고 실제 제품과 대조해 주세요.","ok"); setProgress(100,true);
   } catch(error) { setOcrStatus("앞면 인식 오류: "+error.message,"err"); }
-  finally { ocrBusy=false; button.disabled=!frontPhotoForOCR; }
+  finally { ocrBusy=false; button.disabled=!frontCropDataForOCR; }
 }
 document.getElementById("runFrontOcrBtn").addEventListener("click",runFrontOCR);
 
