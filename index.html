@@ -1391,5 +1391,175 @@ document.getElementById("importFile").addEventListener("change",async event=>{
   }
 })();
 </script>
+
+<script>
+/* SKINMIX 수정 패치: 기존 <script> 아래, </body> 바로 위에 붙여넣기 */
+(() => {
+  const $ = id => document.getElementById(id);
+
+  // 세로 사진 아래쪽도 선택할 수 있게 화면에 맞춤
+  const css = document.createElement("style");
+  css.textContent = ".crop-canvas-wrap{max-height:none;overflow:hidden}#cropCanvas{width:auto;max-width:100%;max-height:60vh;margin:0 auto}";
+  document.head.append(css);
+
+  function resetCrop() {
+    cropSelection = null; cropDragState = null; cropSourceImage = null;
+    $("cropEditor").style.display = "none";
+  }
+
+  // 수정 화면에서 기존 사진으로 다시 인식
+  const oldEdit = editProduct;
+  editProduct = async id => {
+    resetCrop(); cropDataForOCR = null;
+    await oldEdit(id);
+    selectedBackPhotoData = selectedPhotoData;
+    selectedBackPhotoName = selectedPhotoName;
+    $("runOcrBtn").disabled = true;
+    $("openCropBtn").disabled = $("runFullOcrBtn").disabled = !selectedPhotoData;
+  };
+
+  // 사진을 바꾸거나 지우면 이전 선택창 초기화
+  const oldPhoto = handlePhoto;
+  handlePhoto = (file, side) => { if (file) resetCrop(); return oldPhoto(file, side); };
+  $("clearFrontPhotoBtn").addEventListener("click", () => { if (!ocrBusy) resetCrop(); });
+
+  // 앞면 선택창을 열어도 뒷면 선택 영역 유지
+  const oldOpen = openCropFor;
+  openCropFor = side => {
+    const keep = cropDataForOCR;
+    oldOpen(side);
+    if (side === "front") cropDataForOCR = keep;
+  };
+
+  // 아이폰 등에서 이미지가 너무 커져 인식에 실패하는 것 방지
+  const oldMake = makeCropData;
+  makeCropData = () => {
+    const box = $("upscaleOcr"), was = box.checked;
+    if (cropSelection && cropSourceImage) {
+      const k = cropSourceImage.width / $("cropCanvas").width;
+      if (cropSelection.w * cropSelection.h * k * k * 9 > 12e6) box.checked = false;
+    }
+    try { return oldMake(); } finally { box.checked = was; }
+  };
+  const oldPre = preprocessWholeImage;
+  preprocessWholeImage = async url => {
+    const img = new Image(); img.src = url; await img.decode();
+    const box = $("upscaleOcr"), was = box.checked;
+    if (img.width * img.height * 2.25 > 12e6) box.checked = false;
+    try { return await oldPre(url); } finally { box.checked = was; }
+  };
+
+  // 뒷면 인식: 안내 문구·설정 섞임 방지, 줄바꿈으로 끊긴 성분명 연결
+  const dropWorker = async () => {
+    if (ocrWorker) { const w = ocrWorker; ocrWorker = null; await w.terminate(); }
+  };
+  const oldOCR = runOCR;
+  runOCR = async full => {
+    if (ocrBusy) return;
+    const box = $("inci"), before = box.value;
+    await dropWorker(); await oldOCR(full); await dropWorker();
+    if (box.value !== before && box.value.includes(","))
+      box.value = box.value.replace(/([가-힣])\n+(?=[가-힣])/g, "$1").replace(/\n+/g, " ");
+  };
+
+  // "1,2-헥산다이올"이 둘로 나뉘는 문제
+  splitIngredientText = v => v.replace(/(\d),(?=\d)/g, "$1\u0001")
+    .split(/[,，;；\n\r]+/).map(x => x.replace(/\u0001/g, ",").trim()).filter(Boolean);
+  const oldExtract = extractIngredientText;
+  extractIngredientText = t => oldExtract(t).replace(/^[\s:：\]\)】]+/, "");
+  // 항목별 수정 내용이 원문칸에도 바로 반영되게
+  $("ingredientList").addEventListener("input", () => syncIngredientText());
+
+  // "therapy" 속의 hera를 브랜드로 잡는 문제
+  const oldParse = parseFrontProductText;
+  parseFrontProductText = raw => {
+    const r = oldParse(raw);
+    if (r.brand === "HERA" && !/(^|[^a-z])hera($|[^a-z])/i.test(raw)) r.brand = "";
+    return r;
+  };
+
+  // 제품 삭제 후 루틴 순서가 꼬이는 문제
+  const oldRoutine = refreshRoutine;
+  refreshRoutine = async () => {
+    const all = await getAll("routines");
+    for (const period of ["morning", "evening"]) {
+      const rows = all.filter(r => r.period === period).sort((a, b) => (a.order || 0) - (b.order || 0));
+      for (let i = 0; i < rows.length; i++)
+        if (rows[i].order !== i) { rows[i].order = i; await put("routines", rows[i]); }
+    }
+    await oldRoutine();
+  };
+
+  // "저장 성분"이 항상 0인 문제, 복원 후 루틴이 안 바뀌는 문제
+  const oldRefresh = refresh;
+  refresh = async () => {
+    await oldRefresh();
+    const products = await getAll("products");
+    $("countIngredients").textContent = new Set(products.flatMap(p =>
+      splitIngredientText(p.inciText || "").map(x => x.toLowerCase()))).size;
+    await refreshRoutine();
+  };
+
+  // 저장 버튼을 연달아 눌러 중복 저장되는 문제
+  let lastSave = 0;
+  document.addEventListener("submit", e => {
+    if (Date.now() - lastSave < 2000) { e.preventDefault(); e.stopPropagation(); }
+    else lastSave = Date.now();
+  }, true);
+})();
+</script>
+
+<script>
+/* SKINMIX 식약처 검색 연결: </body> 바로 위에 붙여넣기 */
+(() => {
+  // ↓↓ 따옴표 안만 내 Worker 주소로 바꾸세요
+  const WORKER_URL = "여기에_Worker_주소";
+
+  const $ = id => document.getElementById(id);
+  const box = document.createElement("div");
+  box.className = "photo-box";
+  box.innerHTML = '<strong>식약처 기능성화장품 검색</strong>'
+    + '<input id="mfdsQ" placeholder="제품명 입력 (예: 선크림)">'
+    + '<div class="actions"><button type="button" class="btn" id="mfdsBtn">검색</button></div>'
+    + '<div id="mfdsResult" class="status"></div>';
+  $("productForm").prepend(box);
+
+  async function search() {
+    const q = $("mfdsQ").value.trim();
+    const out = $("mfdsResult");
+    if (!q) return;
+    if (!WORKER_URL.startsWith("https://")) { out.textContent = "코드의 WORKER_URL에 Worker 주소를 넣어주세요."; return; }
+    out.textContent = "검색 중...";
+    try {
+      const res = await fetch(WORKER_URL.replace(/\/+$/, "") + "/search?q=" + encodeURIComponent(q));
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "검색 실패");
+      out.textContent = data.items.length ? "" : "검색 결과가 없습니다. 기능성화장품만 검색됩니다.";
+      for (const item of data.items) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn secondary";
+        b.style.cssText = "display:block;width:100%;margin-top:6px;text-align:left";
+        b.textContent = item.name + (item.company ? " · " + item.company : "");
+        b.addEventListener("click", () => {
+          $("productName").value = item.name;
+          const line = "업체명(식약처): " + item.company;
+          if (item.company && !$("note").value.includes(line))
+            $("note").value = [$("note").value, line].filter(Boolean).join("\n");
+          out.textContent = "제품명을 입력했습니다. 브랜드와 전성분은 확인해 주세요.";
+        });
+        out.append(b);
+      }
+    } catch (error) {
+      out.textContent = "검색 오류: " + error.message;
+    }
+  }
+
+  $("mfdsBtn").addEventListener("click", search);
+  $("mfdsQ").addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); search(); }
+  });
+})();
+</script>
 </body>
 </html>
