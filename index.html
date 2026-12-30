@@ -50,8 +50,39 @@ textarea{min-height:120px;resize:vertical}.grid{display:grid;grid-template-colum
 #cropCanvas{touch-action:none}
 .front-ocr-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .front-ocr-note{font-size:12px;color:#64748b;margin-top:6px}
+.hero-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.hero-card{background:#f7f9fc;border:1px solid #e2e8f0;border-radius:12px;padding:14px}
+.hero-card strong{display:block;font-size:22px;margin-top:5px}
+.routine-form{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+.routine-list{display:grid;gap:8px}
+.routine-entry{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:center;border:1px solid #e2e8f0;border-radius:11px;padding:9px}
+.routine-thumb{width:48px;height:58px;object-fit:cover;border-radius:7px;background:#edf2f7}
+.routine-entry .product-actions{margin:0}
+.analysis-card{border:1px solid #e2e8f0;border-radius:12px;padding:13px;margin:10px 0;background:#fff}
+.analysis-card h3{margin:0 0 8px;font-size:16px}
+.analysis-tag{display:inline-block;padding:4px 8px;border-radius:20px;background:#eef2f7;font-size:12px;margin:3px}
+@media(max-width:600px){.hero-grid{grid-template-columns:1fr 1fr}.routine-form{grid-template-columns:1fr}.routine-entry{grid-template-columns:42px 1fr}.routine-entry .product-actions{grid-column:1/-1}}
 button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:600px){.grid{grid-template-columns:1fr}.top{padding:20px}.photo-actions{grid-template-columns:1fr}.crop-editor{padding:9px}.crop-tools{position:sticky;bottom:0;background:#f8fafc;padding:9px 0 2px;z-index:2}.crop-tools .btn{flex:1;min-width:105px}}
+
+/* 제품 상세·전성분 아코디언 */
+.product-name-button{display:block;width:100%;padding:0;border:0;background:transparent;color:#172033;text-align:left;font:inherit;cursor:pointer}
+.product-name-button strong{display:block;font-size:16px;line-height:1.45}
+.product-name-hint{display:block;margin-top:3px;color:#64748b;font-size:12px;font-weight:400}
+.ingredient-accordion{margin:14px 0;border:1px solid #dbe3ed;border-radius:11px;overflow:hidden;background:#fff}
+.ingredient-accordion-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:13px 14px;border:0;background:#edf3f8;color:#172033;text-align:left;font:inherit;font-weight:700;cursor:pointer}
+.ingredient-accordion-toggle .accordion-count{font-size:12px;font-weight:500;color:#64748b}
+.ingredient-accordion-content{padding:12px}
+.ingredient-accordion-note{margin:0 0 10px;color:#64748b;font-size:12px;line-height:1.5}
+.detail-ingredient-list{display:grid;gap:7px}
+.detail-ingredient-item{border:1px solid #e2e8f0;border-radius:9px;overflow:hidden}
+.detail-ingredient-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:10px 11px;border:0;background:#fff;color:#172033;text-align:left;font:inherit;cursor:pointer}
+.detail-ingredient-toggle:hover{background:#f8fafc}
+.detail-ingredient-name{font-weight:650;overflow-wrap:anywhere}
+.detail-ingredient-function{display:block;margin-top:3px;color:#64748b;font-size:12px;font-weight:400}
+.detail-ingredient-info{padding:10px 11px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.detail-ingredient-info[hidden],.ingredient-accordion-content[hidden]{display:none}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 </head>
@@ -71,20 +102,27 @@ button:disabled{opacity:.55;cursor:not-allowed}
     <button class="active" data-tab="home">현황</button>
     <button data-tab="add">제품 등록</button>
     <button data-tab="products">내 화장품</button>
+    <button data-tab="routine">스킨케어 루틴</button>
+    <button data-tab="analysis">성분 분석</button>
     <button data-tab="data">데이터 구조</button>
     <button data-tab="backup">백업·복원</button>
   </nav>
 
   <section id="home" class="panel active">
-    <h2>현재 데이터 현황</h2>
-    <div class="grid">
-      <div class="item"><span class="muted">등록 제품</span><strong id="countProducts">0</strong></div>
-      <div class="item"><span class="muted">저장 성분</span><strong id="countIngredients">0</strong></div>
-      <div class="item"><span class="muted">출처 기록</span><strong id="countSources">0</strong></div>
-      <div class="item"><span class="muted">상호작용 규칙</span><strong id="countRules">0</strong></div>
+    <h2>나의 스킨케어</h2>
+    <p class="muted">등록한 제품을 루틴에 배치하고, 함께 사용하는 제품의 성분을 한곳에서 확인하세요.</p>
+    <div class="hero-grid">
+      <div class="hero-card"><span class="muted">내 화장품</span><strong id="countProducts">0</strong></div>
+      <div class="hero-card"><span class="muted">저장 성분</span><strong id="countIngredients">0</strong></div>
+      <div class="hero-card"><span class="muted">루틴 항목</span><strong id="countRoutine">0</strong></div>
     </div>
-    <p class="muted">제품 검색과 분석 기능은 다음 단계에서 연결합니다. 확인되지 않은 정보는 확인된 정보처럼 표시하지 않습니다.</p>
+    <div class="actions">
+      <button class="btn" type="button" onclick="document.querySelector('nav button[data-tab=add]').click()">+ 제품 등록</button>
+      <button class="btn secondary" type="button" onclick="document.querySelector('nav button[data-tab=routine]').click()">루틴 관리</button>
+      <button class="btn secondary" type="button" onclick="document.querySelector('nav button[data-tab=analysis]').click()">성분 확인</button>
+    </div>
     <div id="dbStatus" class="status"></div>
+    <div id="homeRoutinePreview"></div>
   </section>
 
   <section id="add" class="panel">
@@ -190,6 +228,30 @@ button:disabled{opacity:.55;cursor:not-allowed}
     <div id="productDetail" class="detail-box" hidden></div>
   </section>
 
+  <section id="routine" class="panel">
+    <h2>스킨케어 루틴</h2>
+    <p class="muted">내 화장품에 등록한 제품을 골라 아침·저녁 사용 순서에 배치하세요. 제품 등록은 한 번만 하면 됩니다.</p>
+    <div class="item">
+      <div class="routine-form">
+        <div><label for="routinePeriod">사용 시간</label><select id="routinePeriod"><option value="morning">아침</option><option value="evening">저녁</option></select></div>
+        <div><label for="routineProduct">제품 선택</label><select id="routineProduct"><option value="">제품을 선택하세요</option></select></div>
+        <button class="btn" id="addRoutineBtn" type="button">루틴에 추가</button>
+      </div>
+      <div id="routineStatus" class="status"></div>
+    </div>
+    <div class="grid">
+      <div class="item"><h3>아침 루틴</h3><div id="morningRoutine" class="routine-list"></div></div>
+      <div class="item"><h3>저녁 루틴</h3><div id="eveningRoutine" class="routine-list"></div></div>
+    </div>
+  </section>
+
+  <section id="analysis" class="panel">
+    <h2>루틴 성분 확인</h2>
+    <p class="muted">현재 등록된 전성분을 기준으로 중복 성분과 정보가 부족한 제품을 확인합니다. 검증된 병용 주의 규칙이 없는 조합은 임의로 충돌이라고 판단하지 않습니다.</p>
+    <div class="actions"><button class="btn" id="runAnalysisBtn" type="button">내 루틴 분석하기</button></div>
+    <div id="analysisResults" aria-live="polite"></div>
+  </section>
+
   <section id="data" class="panel">
     <h2>데이터 구조</h2>
     <div class="item"><strong>제품(Product)</strong><span class="muted">브랜드, 제품명, 국가, 제품 버전, 전성분 원문, 등록·확인일</span></div>
@@ -214,8 +276,8 @@ button:disabled{opacity:.55;cursor:not-allowed}
 "use strict";
 
 const DB_NAME = "SKINMIX_V2_DB";
-const DB_VERSION = 1;
-const STORE_NAMES = ["products", "ingredients", "sources", "evidence", "rules", "settings"];
+const DB_VERSION = 2;
+const STORE_NAMES = ["products", "ingredients", "sources", "evidence", "rules", "settings", "routines"];
 let db;
 let selectedPhotoData = null; // OCR 대상: 뒷면 사진
 let selectedPhotoName = "";
@@ -252,7 +314,8 @@ function openDatabase() {
         sources: { keyPath: "id", indexes: [["productId","productId"],["type","type"]] },
         evidence: { keyPath: "id", indexes: [["grade","grade"],["reviewedAt","reviewedAt"]] },
         rules: { keyPath: "id", indexes: [["status","status"],["interactionType","interactionType"]] },
-        settings: { keyPath: "key", indexes: [] }
+        settings: { keyPath: "key", indexes: [] },
+        routines: { keyPath: "id", indexes: [["period","period"],["productId","productId"],["order","order"]] }
       };
       for (const [name, def] of Object.entries(definitions)) {
         if (!d.objectStoreNames.contains(name)) {
@@ -301,8 +364,7 @@ async function refresh() {
   ]);
   document.getElementById("countProducts").textContent=products.length;
   document.getElementById("countIngredients").textContent=ingredients.length;
-  document.getElementById("countSources").textContent=sources.length;
-  document.getElementById("countRules").textContent=rules.length;
+
   const list=document.getElementById("productList");
   list.replaceChildren();
   if (!products.length) {
@@ -314,8 +376,16 @@ async function refresh() {
   for (const p of products) {
     const article=document.createElement("article");
     article.className="item";
-    const title=document.createElement("strong");
-    title.textContent=[p.brand,p.name].filter(Boolean).join(" · ");
+    const title=document.createElement("button");
+    title.type="button";
+    title.className="product-name-button";
+    const titleText=document.createElement("strong");
+    titleText.textContent=[p.brand,p.name].filter(Boolean).join(" · ") || "이름 없는 제품";
+    const titleHint=document.createElement("span");
+    titleHint.className="product-name-hint";
+    titleHint.textContent="눌러서 제품 상세정보 보기";
+    title.append(titleText,titleHint);
+    title.addEventListener("click",()=>showProductDetail(p.id));
     const meta=document.createElement("div");
     meta.className="muted";
     meta.textContent=[p.market,p.variant,p.ingredientStatus].filter(Boolean).join(" / ");
@@ -323,9 +393,6 @@ async function refresh() {
     tags.innerHTML=`<span class="tag">출처: ${escapeHTML(p.sourceType||"미확인")}</span><span class="tag">전성분: ${p.inciText ? "입력됨" : "없음"}</span>${(p.photoData||p.frontPhotoData||p.backPhotoData) ? '<span class="tag">제품 사진 보관</span>' : ''}`;
     const actions=document.createElement("div");
     actions.className="product-actions";
-    const detail=document.createElement("button");
-    detail.className="btn secondary"; detail.type="button"; detail.textContent="상세 보기";
-    detail.addEventListener("click",()=>showProductDetail(p.id));
     const edit=document.createElement("button");
     edit.className="btn"; edit.type="button"; edit.textContent="수정";
     edit.addEventListener("click",()=>editProduct(p.id));
@@ -337,20 +404,32 @@ async function refresh() {
         await remove("products",p.id);
         const related=await getAll("sources");
         for(const source of related) if(source.productId===p.id) await remove("sources",source.id);
+        const routineLinks=await getAll("routines");
+        for(const link of routineLinks) if(link.productId===p.id) await remove("routines",link.id);
         if(editingProductId===p.id) clearEditMode();
         const detailBox=document.getElementById("productDetail");
         if(detailBox.dataset.productId===p.id) detailBox.hidden=true;
         await refresh();
+        await refreshRoutine();
       } catch(error) { alert("삭제하지 못했습니다: "+error.message); }
     });
-    actions.append(detail,edit,del);
+    actions.append(edit,del);
+    const thumbData=p.frontPhotoData||p.photoData||p.backPhotoData;
+    if(thumbData) {
+      const thumb=document.createElement("img");
+      thumb.src=thumbData; thumb.alt="제품 사진";
+      thumb.style.cssText="width:64px;height:76px;object-fit:cover;border-radius:8px;float:right;margin-left:10px";
+      article.append(thumb);
+    }
     article.append(title,meta,tags,actions);
     list.append(article);
   }
 }
 
 async function showProductDetail(id) {
-  const [products,sources]=await Promise.all([getAll("products"),getAll("sources")]);
+  const [products,sources,ingredientRecords]=await Promise.all([
+    getAll("products"),getAll("sources"),getAll("ingredients")
+  ]);
   const product=products.find(item=>item.id===id);
   if(!product) return;
   const source=sources.find(item=>item.productId===id);
@@ -358,9 +437,11 @@ async function showProductDetail(id) {
   box.replaceChildren();
   box.dataset.productId=id;
   box.hidden=false;
+
   const heading=document.createElement("h3");
   heading.textContent="제품 상세 정보";
   box.append(heading);
+
   const frontData=product.frontPhotoData||null;
   const backData=product.backPhotoData||product.photoData||null;
   for(const [caption,data] of [["제품 앞면",frontData],["제품 뒷면·전성분",backData]]) {
@@ -369,10 +450,11 @@ async function showProductDetail(id) {
     const img=document.createElement("img"); img.className="detail-photo"; img.src=data; img.alt=caption+" 사진";
     box.append(label,img);
   }
+
   const rows=[
     ["브랜드",product.brand], ["제품명",product.name], ["판매 국가/시장",product.market],
     ["제품 종류·용량·버전",product.variant], ["앞면 OCR 인식 결과",product.frontOcrText],
-    ["전성분",product.inciText], ["전성분 입력 원문",product.inciOriginalText||product.ocrText],
+    ["전성분 입력 원문",product.inciOriginalText||product.ocrText],
     ["전성분 상태",product.ingredientStatus], ["출처 유형",product.sourceType],
     ["출처 URL",product.sourceUrl || (source&&source.url)], ["메모",product.note],
     ["등록일",product.createdAt], ["최근 수정일",product.updatedAt]
@@ -383,6 +465,105 @@ async function showProductDetail(id) {
     const content=document.createElement("div"); content.className="detail-value"; content.textContent=value||"미입력";
     row.append(name,content); box.append(row);
   }
+
+  // 제품 포장에 기록된 전성분 원문을 기준으로 순서를 보존한다.
+  const ingredientNames=splitIngredientText(String(product.inciText||""));
+  const accordion=document.createElement("section");
+  accordion.className="ingredient-accordion";
+  const accordionButton=document.createElement("button");
+  accordionButton.type="button";
+  accordionButton.className="ingredient-accordion-toggle";
+  accordionButton.setAttribute("aria-expanded","false");
+  const accordionTitle=document.createElement("span");
+  accordionTitle.textContent="전성분 목록";
+  const accordionCount=document.createElement("span");
+  accordionCount.className="accordion-count";
+  accordionCount.textContent=ingredientNames.length+"개 성분 · 펼쳐보기 ▾";
+  accordionButton.append(accordionTitle,accordionCount);
+  const accordionContent=document.createElement("div");
+  accordionContent.className="ingredient-accordion-content";
+  accordionContent.hidden=true;
+  const note=document.createElement("p");
+  note.className="ingredient-accordion-note";
+  note.textContent="제품에 입력된 전성분 순서입니다. 성분명을 누르면 저장된 사전 정보가 있는 경우 상세 내용을 확인할 수 있습니다.";
+  accordionContent.append(note);
+  const ingredientList=document.createElement("div");
+  ingredientList.className="detail-ingredient-list";
+
+  function normalizeIngredientName(value) {
+    return String(value||"").trim().toLocaleLowerCase().replace(/[\s._-]+/g,"");
+  }
+  function findIngredientRecord(name) {
+    const target=normalizeIngredientName(name);
+    if(!target) return null;
+    return ingredientRecords.find(record=>{
+      const candidates=[record.inci,record.standardName,record.name,record.koreanName,record.inciName,record.englishName];
+      if(Array.isArray(record.aliases)) candidates.push(...record.aliases);
+      return candidates.some(candidate=>normalizeIngredientName(candidate)===target);
+    })||null;
+  }
+  function addInfoLine(parent,label,value) {
+    if(value===undefined||value===null||value==="") return;
+    const line=document.createElement("div");
+    const strong=document.createElement("strong"); strong.textContent=label+": ";
+    const text=document.createElement("span");
+    text.textContent=Array.isArray(value)?value.join(", "):String(value);
+    line.append(strong,text); parent.append(line);
+  }
+
+  if(!ingredientNames.length) {
+    const empty=document.createElement("p");
+    empty.className="muted";
+    empty.textContent="등록된 전성분이 없습니다. 제품 수정 화면에서 전성분을 입력해 주세요.";
+    ingredientList.append(empty);
+  } else {
+    ingredientNames.forEach((ingredientName,index)=>{
+      const record=findIngredientRecord(ingredientName);
+      const item=document.createElement("div"); item.className="detail-ingredient-item";
+      const toggle=document.createElement("button"); toggle.type="button"; toggle.className="detail-ingredient-toggle";
+      toggle.setAttribute("aria-expanded","false");
+      const nameWrap=document.createElement("span");
+      const name=document.createElement("span"); name.className="detail-ingredient-name";
+      name.textContent=(index+1)+". "+ingredientName;
+      nameWrap.append(name);
+      const functionValue=record&&(record.functions||record.function||record.role||record.category||record.primaryFunction);
+      const functionText=document.createElement("span"); functionText.className="detail-ingredient-function";
+      functionText.textContent=functionValue?(Array.isArray(functionValue)?functionValue.join(", "):String(functionValue)):"기능 정보 미확인";
+      nameWrap.append(functionText);
+      const arrow=document.createElement("span"); arrow.textContent="상세 ▾";
+      toggle.append(nameWrap,arrow);
+      const info=document.createElement("div"); info.className="detail-ingredient-info"; info.hidden=true;
+      if(record) {
+        addInfoLine(info,"표준명",record.standardName);
+        addInfoLine(info,"INCI명",record.inci);
+        addInfoLine(info,"기능",functionValue);
+        addInfoLine(info,"설명",record.description||record.summary);
+        addInfoLine(info,"주의사항",record.caution||record.warning);
+        addInfoLine(info,"메모",record.notes||record.note);
+        addInfoLine(info,"출처",record.source||record.sourceName);
+        if(!info.childNodes.length) info.textContent="성분 사전 레코드는 찾았지만 표시할 상세 설명 필드가 없습니다.";
+      } else {
+        info.textContent="현재 저장된 성분 사전에서 일치하는 정보를 찾지 못했습니다. 성분명은 제품에 입력된 원문 그대로 표시하고 있습니다.";
+      }
+      toggle.addEventListener("click",()=>{
+        const opening=info.hidden;
+        info.hidden=!opening;
+        toggle.setAttribute("aria-expanded",String(opening));
+        arrow.textContent=opening?"닫기 ▴":"상세 ▾";
+      });
+      item.append(toggle,info); ingredientList.append(item);
+    });
+  }
+  accordionContent.append(ingredientList);
+  accordionButton.addEventListener("click",()=>{
+    const opening=accordionContent.hidden;
+    accordionContent.hidden=!opening;
+    accordionButton.setAttribute("aria-expanded",String(opening));
+    accordionCount.textContent=ingredientNames.length+"개 성분 · "+(opening?"접어두기 ▴":"펼쳐보기 ▾");
+  });
+  accordion.append(accordionButton,accordionContent);
+  box.append(accordion);
+
   const close=document.createElement("button");
   close.type="button"; close.className="btn secondary"; close.textContent="상세 닫기";
   close.addEventListener("click",()=>{box.hidden=true;});
@@ -448,6 +629,144 @@ function clearEditMode() {
   document.getElementById("cancelEditBtn").hidden=true;
   resetPhoto();
   document.getElementById("market").value="대한민국";
+}
+
+
+async function refreshRoutine() {
+  const [products, routines] = await Promise.all([getAll("products"), getAll("routines")]);
+  const select = document.getElementById("routineProduct");
+  const current = select.value;
+  select.replaceChildren(new Option("제품을 선택하세요", ""));
+  for (const p of products) select.add(new Option([p.brand,p.name].filter(Boolean).join(" · "), p.id));
+  if (products.some(p=>p.id===current)) select.value=current;
+
+  for (const [period, targetId] of [["morning","morningRoutine"],["evening","eveningRoutine"]]) {
+    const target = document.getElementById(targetId);
+    target.replaceChildren();
+    const rows = routines.filter(r=>r.period===period).sort((a,b)=>(a.order||0)-(b.order||0));
+    if (!rows.length) {
+      const empty = document.createElement("p"); empty.className="muted";
+      empty.textContent="아직 등록된 제품이 없습니다."; target.append(empty); continue;
+    }
+    for (let i=0;i<rows.length;i++) {
+      const entry=rows[i], product=products.find(p=>p.id===entry.productId);
+      if(!product) continue;
+      const row=document.createElement("div"); row.className="routine-entry";
+      const thumb=document.createElement("img"); thumb.className="routine-thumb";
+      const photo=product.frontPhotoData||product.photoData||product.backPhotoData;
+      if(photo) thumb.src=photo; else thumb.alt="제품 사진 없음";
+      const info=document.createElement("div");
+      const name=document.createElement("strong"); name.textContent=product.name;
+      const brand=document.createElement("div"); brand.className="muted"; brand.textContent=product.brand||product.variant||"";
+      info.append(name,brand);
+      const actions=document.createElement("div"); actions.className="product-actions";
+      const up=document.createElement("button"); up.className="btn secondary"; up.type="button"; up.textContent="↑";
+      up.disabled=i===0; up.addEventListener("click",()=>moveRoutine(entry.id,-1));
+      const down=document.createElement("button"); down.className="btn secondary"; down.type="button"; down.textContent="↓";
+      down.disabled=i===rows.length-1; down.addEventListener("click",()=>moveRoutine(entry.id,1));
+      const del=document.createElement("button"); del.className="btn danger"; del.type="button"; del.textContent="제외";
+      del.addEventListener("click",()=>removeRoutine(entry.id));
+      actions.append(up,down,del); row.append(thumb,info,actions); target.append(row);
+    }
+  }
+  document.getElementById("countRoutine").textContent=routines.length;
+  renderHomeRoutinePreview(products,routines);
+}
+
+function renderHomeRoutinePreview(products,routines) {
+  const host=document.getElementById("homeRoutinePreview");
+  if(!host) return;
+  host.replaceChildren();
+  const heading=document.createElement("h3"); heading.textContent="오늘의 루틴"; host.append(heading);
+  for(const [period,label] of [["morning","아침"],["evening","저녁"]]) {
+    const rows=routines.filter(r=>r.period===period).sort((a,b)=>(a.order||0)-(b.order||0));
+    const line=document.createElement("p"); line.className="muted";
+    line.textContent=label+" · "+(rows.length?rows.map(r=>products.find(p=>p.id===r.productId)?.name||"삭제된 제품").join(" → "):"등록된 제품 없음");
+    host.append(line);
+  }
+}
+
+async function addRoutineItem() {
+  const period=document.getElementById("routinePeriod").value;
+  const productId=document.getElementById("routineProduct").value;
+  if(!productId) { document.getElementById("routineStatus").textContent="먼저 제품을 선택하세요."; return; }
+  const [products,routines]=await Promise.all([getAll("products"),getAll("routines")]);
+  if(!products.some(p=>p.id===productId)) return;
+  if(routines.some(r=>r.productId===productId&&r.period===period)) {
+    document.getElementById("routineStatus").textContent="이미 해당 루틴에 등록된 제품입니다."; return;
+  }
+  const order=routines.filter(r=>r.period===period).length;
+  await put("routines",{id:uid("rt"),productId,period,order,createdAt:nowISO()});
+  document.getElementById("routineStatus").textContent="루틴에 추가했습니다.";
+  await refreshRoutine();
+}
+
+async function moveRoutine(id,delta) {
+  const all=await getAll("routines");
+  const item=all.find(x=>x.id===id); if(!item) return;
+  const rows=all.filter(r=>r.period===item.period).sort((a,b)=>(a.order||0)-(b.order||0));
+  const index=rows.findIndex(r=>r.id===id), next=index+delta;
+  if(index<0||next<0||next>=rows.length) return;
+  [rows[index].order,rows[next].order]=[rows[next].order,rows[index].order];
+  await put("routines",rows[index]); await put("routines",rows[next]); await refreshRoutine();
+}
+
+async function removeRoutine(id) {
+  await remove("routines",id);
+  const all=await getAll("routines");
+  for(const period of ["morning","evening"]) {
+    const group=all.filter(r=>r.period===period).sort((a,b)=>(a.order||0)-(b.order||0));
+    for(let i=0;i<group.length;i++){group[i].order=i;await put("routines",group[i]);}
+  }
+  await refreshRoutine();
+}
+
+async function runRoutineAnalysis() {
+  const [products,routines,rules]=await Promise.all([getAll("products"),getAll("routines"),getAll("rules")]);
+  const host=document.getElementById("analysisResults"); host.replaceChildren();
+  let rendered=0;
+  for(const period of ["morning","evening"]) {
+    const ids=routines.filter(r=>r.period===period).sort((a,b)=>(a.order||0)-(b.order||0)).map(r=>r.productId);
+    const chosen=ids.map(id=>products.find(p=>p.id===id)).filter(Boolean);
+    if(!chosen.length) continue;
+    rendered++;
+    const section=document.createElement("section"); section.className="analysis-card";
+    const heading=document.createElement("h3"); heading.textContent=period==="morning"?"아침 루틴":"저녁 루틴"; section.append(heading);
+    const missing=chosen.filter(p=>!p.inciText||!splitIngredientText(p.inciText).length);
+    const counts=new Map();
+    for(const p of chosen) for(const name of splitIngredientText(p.inciText||"").map(s=>s.trim()).filter(Boolean)) {
+      const key=name.toLocaleLowerCase();
+      if(!counts.has(key)) counts.set(key,{name,products:[]});
+      counts.get(key).products.push(p.name);
+    }
+    const duplicates=[...counts.values()].filter(x=>x.products.length>1);
+    const info=document.createElement("p"); info.className="muted";
+    info.textContent=`분석 제품 ${chosen.length}개 · 전성분 미등록 제품 ${missing.length}개 · 중복 성분 ${duplicates.length}종`;
+    section.append(info);
+    if(duplicates.length) {
+      const sub=document.createElement("strong"); sub.textContent="여러 제품에 공통으로 들어 있는 성분"; section.append(sub);
+      const wrap=document.createElement("div");
+      for(const d of duplicates) {
+        const tag=document.createElement("span"); tag.className="analysis-tag";
+        tag.textContent=d.name+" ("+d.products.join(", ")+")"; wrap.append(tag);
+      }
+      section.append(wrap);
+    } else {
+      const none=document.createElement("p"); none.className="muted"; none.textContent="확인된 중복 성분이 없습니다."; section.append(none);
+    }
+    if(missing.length) {
+      const warn=document.createElement("p"); warn.className="muted";
+      warn.textContent="전성분을 확인할 수 없는 제품: "+missing.map(p=>p.name).join(", "); section.append(warn);
+    }
+    const ruleNote=document.createElement("p"); ruleNote.className="muted";
+    ruleNote.textContent=rules.length
+      ?"상호작용 규칙 "+rules.length+"건이 저장되어 있습니다. 규칙별 근거와 적용 조건을 검토한 뒤 분석에 연결해야 합니다."
+      :"검증된 병용 주의 규칙이 아직 등록되지 않았습니다. 따라서 이 결과만으로 제품 간 충돌 여부를 단정하지 않습니다.";
+    section.append(ruleNote); host.append(section);
+  }
+  if(!rendered) {
+    const empty=document.createElement("p"); empty.className="muted"; empty.textContent="먼저 스킨케어 루틴에 제품을 추가하세요."; host.append(empty);
+  }
 }
 
 function escapeHTML(value) {
@@ -1011,12 +1330,16 @@ document.getElementById("productForm").addEventListener("submit",async event=>{
     document.getElementById("formStatus").className="status ok";
     clearEditMode();
     await refresh();
+    await refreshRoutine();
     document.querySelector('nav button[data-tab="products"]').click();
   } catch(error) {
     document.getElementById("formStatus").textContent="저장에 실패했습니다: "+error.message;
     document.getElementById("formStatus").className="status err";
   }
 });
+
+document.getElementById("addRoutineBtn").addEventListener("click",addRoutineItem);
+document.getElementById("runAnalysisBtn").addEventListener("click",runRoutineAnalysis);
 
 document.getElementById("clearEntryBtn").addEventListener("click",()=>{
   if(editingProductId && !confirm("수정 중인 입력 내용을 초기화하고 수정 모드를 종료할까요? 저장된 제품은 변경되지 않습니다.")) return;
@@ -1061,6 +1384,7 @@ document.getElementById("importFile").addEventListener("change",async event=>{
     document.getElementById("dbStatus").textContent="SKINMIX 2.0 데이터베이스 연결 완료";
     document.getElementById("dbStatus").className="status ok";
     await refresh();
+    await refreshRoutine();
   } catch(error) {
     document.getElementById("dbStatus").textContent="데이터베이스 오류: "+error.message;
     document.getElementById("dbStatus").className="status err";
